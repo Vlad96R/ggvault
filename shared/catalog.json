@@ -1,0 +1,1001 @@
+{
+  "games": [
+    {
+      "id": "fortnite",
+      "image": "/images/games/fortnite.webp",
+      "title": "Fortnite",
+      "currency": "V-Bucks",
+      "emoji": "🎯",
+      "category": "Battle Royale",
+      "platform": "PC · PlayStation · Xbox · Mobile",
+      "delivery": "1–3 мин",
+      "rating": 4.9,
+      "reviews": 12480,
+      "accent": [
+        "#7c3aed",
+        "#22d3ee"
+      ],
+      "description": "V-Bucks — внутриигровая валюта Fortnite. Покупайте скины, эмоции и боевой пропуск. Мы зачисляем валюту на ваш аккаунт напрямую, без входа в игру и передачи пароля.",
+      "features": [
+        "Нужен только ник",
+        "Без пароля от аккаунта",
+        "Работает на всех платформах"
+      ],
+      "products": [
+        {
+          "id": "vb-1000",
+          "amount": 1000,
+          "price": 749,
+          "oldPrice": 899,
+          "type": "currency"
+        },
+        {
+          "id": "vb-2800",
+          "amount": 2800,
+          "price": 1799,
+          "oldPrice": 1999,
+          "popular": true,
+          "bonus": 300,
+          "type": "currency"
+        },
+        {
+          "id": "vb-5000",
+          "amount": 5000,
+          "price": 2999,
+          "oldPrice": 3499,
+          "bonus": 500,
+          "type": "currency"
+        },
+        {
+          "id": "vb-13500",
+          "amount": 13500,
+          "price": 7499,
+          "oldPrice": 8999,
+          "bonus": 1500,
+          "type": "currency"
+        },
+        {
+          "id": "fortnite-crew",
+          "type": "subscription",
+          "label": "Fortnite Crew · 1 месяц",
+          "price": 899,
+          "oldPrice": 999,
+          "popular": true
+        },
+        {
+          "id": "fortnite-skin-travis",
+          "type": "skin",
+          "label": "Скин «Travis Scott»",
+          "price": 1499,
+          "oldPrice": 1799
+        },
+        {
+          "id": "fortnite-boost",
+          "type": "boost",
+          "label": "Прокачка боевого пропуска · 20 уровней",
+          "price": 2499,
+          "oldPrice": 2999
+        }
+      ]
+    },
+    {
+      "id": "roblox",
+      "image": "/images/games/roblox.webp",
+      "title": "Roblox",
+      "currency": "Robux",
+      "emoji": "🧱",
+      "category": "Песочницы",
+      "platform": "PC · Mobile · Console",
+      "delivery": "2–5 мин",
+      "rating": 4.8,
+      "reviews": 9820,
+      "accent": [
+        "#ef4444",
+        "#f59e0b"
+      ],
+      "description": "Robux открывает доступ к предметам, аксессуарам и платным мирам Roblox. Доставка выполняется через официальный игровой магазин — быстро и без риска для аккаунта.",
+      "features": [
+        "Официальный способ зачисления",
+        "Без входа в аккаунт",
+        "Поддержка 24/7"
+      ],
+      "products": [
+        {
+          "id": "rb-800",
+          "amount": 800,
+          "price": 649,
+          "oldPrice": 749,
+          "type": "currency"
+        },
+        {
+          "id": "rb-1700",
+          "amount": 1700,
+          "price": 1299,
+          "oldPrice": 1499,
+          "popular": true,
+          "type": "currency"
+        },
+        {
+          "id": "rb-4500",
+          "amount": 4500,
+          "price": 3199,
+          "oldPrice": 3599,
+          "bonus": 200,
+          "type": "currency"
+        },
+        {
+          "id": "rb-10000",
+          "amount": 10000,
+          "price": 6599,
+          "oldPrice": 7299,
+          "bonus": 500,
+          "type": "currency"
+        },
+        {
+          "id": "roblox-premium-450",
+          "type": "subscription",
+          "label": "Roblox Premium 450 · месяц",
+          "price": 599,
+          "oldPrice": 699,
+          "popular": true
+        },
+        {
+          "id": "roblox-skin-dominus",
+          "type": "skin",
+          "label": "Аксессуар «Dominus»",
+          "price": 1299,
+          "oldPrice": 1499
+        },
+        {
+          "id": "roblox-boost",
+          "type": "boost",
+          "label": "Прокачка аккаунта · 10 уровней",
+          "price": 1299,
+          "oldPrice": 1499
+        }
+      ]
+    },
+    {
+      "id": "genshin-impact",
+      "image": "/images/games/genshin-impact.webp",
+      "title": "Genshin Impact",
+      "currency": "Genesis Crystals",
+      "emoji": "⛩️",
+      "category": "MMO",
+      "platform": "PC · Mobile · PlayStation",
+      "delivery": "3–10 мин",
+      "rating": 4.9,
+      "reviews": 7415,
+      "accent": [
+        "#0ea5e9",
+        "#a78bfa"
+      ],
+      "description": "Genesis Crystals — премиум-валюта Genshin Impact. Обменивайте кристаллы на камни судьбы, покупайте смолу и наборы. Зачисление на аккаунт по UID.",
+      "features": [
+        "Нужен UID и сервер",
+        "Без пароля",
+        "Бонусные кристаллы в наборе"
+      ],
+      "products": [
+        {
+          "id": "gi-980",
+          "amount": 980,
+          "price": 699,
+          "oldPrice": 799,
+          "type": "currency"
+        },
+        {
+          "id": "gi-1980",
+          "amount": 1980,
+          "price": 1299,
+          "oldPrice": 1499,
+          "popular": true,
+          "bonus": 110,
+          "type": "currency"
+        },
+        {
+          "id": "gi-3280",
+          "amount": 3280,
+          "price": 1999,
+          "oldPrice": 2299,
+          "bonus": 250,
+          "type": "currency"
+        },
+        {
+          "id": "gi-6480",
+          "amount": 6480,
+          "price": 3799,
+          "oldPrice": 4199,
+          "bonus": 600,
+          "type": "currency"
+        },
+        {
+          "id": "genshin-blessing",
+          "type": "subscription",
+          "label": "Благословение полой луны · 30 дней",
+          "price": 599,
+          "oldPrice": 699,
+          "popular": true
+        },
+        {
+          "id": "genshin-skin-kazuha",
+          "type": "skin",
+          "label": "Наряд «Кадзуха»",
+          "price": 1699,
+          "oldPrice": 1899
+        },
+        {
+          "id": "genshin-boost",
+          "type": "boost",
+          "label": "Буст ранга приключений · AR 45–55",
+          "price": 3499,
+          "oldPrice": 3999
+        }
+      ]
+    },
+    {
+      "id": "valorant",
+      "image": "/images/games/valorant.webp",
+      "title": "Valorant",
+      "currency": "Valorant Points",
+      "emoji": "🔫",
+      "category": "Шутеры",
+      "platform": "PC",
+      "delivery": "2–5 мин",
+      "rating": 4.8,
+      "reviews": 5630,
+      "accent": [
+        "#f43f5e",
+        "#fb7185"
+      ],
+      "description": "Valorant Points нужны для покупки скинов оружия и боевого пропуска. Пополнение по Riot ID — без передачи логина и пароля.",
+      "features": [
+        "Пополнение по Riot ID",
+        "Мгновенная выдача",
+        "Только официальные методы"
+      ],
+      "products": [
+        {
+          "id": "vp-1000",
+          "amount": 1000,
+          "price": 749,
+          "oldPrice": 849,
+          "type": "currency"
+        },
+        {
+          "id": "vp-2050",
+          "amount": 2050,
+          "price": 1399,
+          "oldPrice": 1599,
+          "popular": true,
+          "type": "currency"
+        },
+        {
+          "id": "vp-3650",
+          "amount": 3650,
+          "price": 2399,
+          "oldPrice": 2699,
+          "bonus": 100,
+          "type": "currency"
+        },
+        {
+          "id": "vp-5350",
+          "amount": 5350,
+          "price": 3399,
+          "oldPrice": 3799,
+          "bonus": 200,
+          "type": "currency"
+        },
+        {
+          "id": "valorant-battlepass",
+          "type": "subscription",
+          "label": "Боевой пропуск · акт",
+          "price": 899,
+          "oldPrice": 999,
+          "popular": true
+        },
+        {
+          "id": "valorant-skin-prime",
+          "type": "skin",
+          "label": "Скин «Prime Phantom»",
+          "price": 1799,
+          "oldPrice": 1999
+        },
+        {
+          "id": "valorant-boost",
+          "type": "boost",
+          "label": "Буст ранга · до Immortal",
+          "price": 4999,
+          "oldPrice": 5999
+        }
+      ]
+    },
+    {
+      "id": "pubg-mobile",
+      "image": "/images/games/pubg-mobile.webp",
+      "title": "PUBG Mobile",
+      "currency": "UC",
+      "emoji": "🪂",
+      "category": "Мобильные",
+      "platform": "iOS · Android",
+      "delivery": "1–5 мин",
+      "rating": 4.7,
+      "reviews": 4210,
+      "accent": [
+        "#f59e0b",
+        "#ef4444"
+      ],
+      "description": "Unknown Cash (UC) — валюта PUBG Mobile для покупки скинов, ящиков и королевского пропуска. Зачисляем по ID игрока.",
+      "features": [
+        "Нужен игровой ID",
+        "Мгновенное зачисление",
+        "Безопасно для аккаунта"
+      ],
+      "products": [
+        {
+          "id": "uc-660",
+          "amount": 660,
+          "price": 649,
+          "oldPrice": 749,
+          "type": "currency"
+        },
+        {
+          "id": "uc-1800",
+          "amount": 1800,
+          "price": 1699,
+          "oldPrice": 1899,
+          "popular": true,
+          "bonus": 60,
+          "type": "currency"
+        },
+        {
+          "id": "uc-3850",
+          "amount": 3850,
+          "price": 3299,
+          "oldPrice": 3699,
+          "bonus": 150,
+          "type": "currency"
+        },
+        {
+          "id": "uc-8100",
+          "amount": 8100,
+          "price": 6499,
+          "oldPrice": 7199,
+          "bonus": 300,
+          "type": "currency"
+        },
+        {
+          "id": "pubg-royale-pass",
+          "type": "subscription",
+          "label": "Royale Pass · сезон",
+          "price": 699,
+          "oldPrice": 799,
+          "popular": true
+        },
+        {
+          "id": "pubg-skin-mummy",
+          "type": "skin",
+          "label": "Комплект «Mummy»",
+          "price": 1499,
+          "oldPrice": 1699
+        },
+        {
+          "id": "pubg-boost",
+          "type": "boost",
+          "label": "Прокачка аккаунта · до 60 уровня",
+          "price": 1599,
+          "oldPrice": 1899
+        }
+      ]
+    },
+    {
+      "id": "brawl-stars",
+      "image": "/images/games/brawl-stars.webp",
+      "title": "Brawl Stars",
+      "currency": "Гемы",
+      "emoji": "💎",
+      "category": "Мобильные",
+      "platform": "iOS · Android",
+      "delivery": "1–5 мин",
+      "rating": 4.9,
+      "reviews": 8630,
+      "accent": [
+        "#facc15",
+        "#8b5cf6"
+      ],
+      "description": "Гемы — основная валюта Brawl Stars. Покупайте бойцов, скины и пропуск Brawl Pass. Доставка по тегу игрока за пару минут.",
+      "features": [
+        "Нужен тег игрока",
+        "Быстрая выдача",
+        "Работает в любом регионе"
+      ],
+      "products": [
+        {
+          "id": "bs-170",
+          "amount": 170,
+          "price": 599,
+          "oldPrice": 699,
+          "type": "currency"
+        },
+        {
+          "id": "bs-360",
+          "amount": 360,
+          "price": 1199,
+          "oldPrice": 1299,
+          "popular": true,
+          "type": "currency"
+        },
+        {
+          "id": "bs-950",
+          "amount": 950,
+          "price": 2899,
+          "oldPrice": 3199,
+          "bonus": 50,
+          "type": "currency"
+        },
+        {
+          "id": "bs-2000",
+          "amount": 2000,
+          "price": 5799,
+          "oldPrice": 6299,
+          "bonus": 150,
+          "type": "currency"
+        },
+        {
+          "id": "brawl-pass",
+          "type": "subscription",
+          "label": "Brawl Pass · сезон",
+          "price": 649,
+          "oldPrice": 749,
+          "popular": true
+        },
+        {
+          "id": "brawl-skin-spike",
+          "type": "skin",
+          "label": "Скин «Спайк»",
+          "price": 1299,
+          "oldPrice": 1499
+        },
+        {
+          "id": "brawl-boost",
+          "type": "boost",
+          "label": "Прокачка аккаунта · 30 уровней",
+          "price": 1499,
+          "oldPrice": 1799
+        }
+      ]
+    },
+    {
+      "id": "clash-royale",
+      "image": "/images/games/clash-royale.webp",
+      "title": "Clash Royale",
+      "currency": "Гемы",
+      "emoji": "👑",
+      "category": "Стратегии",
+      "platform": "iOS · Android",
+      "delivery": "1–5 мин",
+      "rating": 4.7,
+      "reviews": 3940,
+      "accent": [
+        "#3b82f6",
+        "#f59e0b"
+      ],
+      "description": "Гемы ускоряют прогресс в Clash Royale: сундуки, золото и сезонный пропуск. Пополнение по тегу игрока без входа в аккаунт.",
+      "features": [
+        "Нужен тег игрока",
+        "Без пароля",
+        "Поддержка всех арен"
+      ],
+      "products": [
+        {
+          "id": "cr-500",
+          "amount": 500,
+          "price": 649,
+          "oldPrice": 749,
+          "type": "currency"
+        },
+        {
+          "id": "cr-1200",
+          "amount": 1200,
+          "price": 1399,
+          "oldPrice": 1599,
+          "popular": true,
+          "type": "currency"
+        },
+        {
+          "id": "cr-2500",
+          "amount": 2500,
+          "price": 2699,
+          "oldPrice": 2999,
+          "bonus": 100,
+          "type": "currency"
+        },
+        {
+          "id": "cr-6500",
+          "amount": 6500,
+          "price": 6499,
+          "oldPrice": 6999,
+          "bonus": 300,
+          "type": "currency"
+        },
+        {
+          "id": "clash-pass-royale",
+          "type": "subscription",
+          "label": "Pass Royale · сезон",
+          "price": 649,
+          "oldPrice": 749,
+          "popular": true
+        },
+        {
+          "id": "clash-skin-king-tower",
+          "type": "skin",
+          "label": "Оформление башни «Король»",
+          "price": 999,
+          "oldPrice": 1199
+        },
+        {
+          "id": "clash-boost",
+          "type": "boost",
+          "label": "Прокачка королевской башни · 14 уровень",
+          "price": 1699,
+          "oldPrice": 1999
+        }
+      ]
+    },
+    {
+      "id": "steam",
+      "image": "/images/games/steam.webp",
+      "title": "Steam",
+      "currency": "Пополнение кошелька",
+      "emoji": "🎮",
+      "category": "Платформы",
+      "platform": "PC",
+      "delivery": "1–10 мин",
+      "rating": 5,
+      "reviews": 15320,
+      "accent": [
+        "#1e40af",
+        "#0ea5e9"
+      ],
+      "description": "Пополнение кошелька Steam для покупки игр, DLC и внутриигровых предметов. Зачисляем по ссылке на профиль или логину — без пароля.",
+      "features": [
+        "Без пароля",
+        "Любой регион",
+        "Официальный платёж"
+      ],
+      "products": [
+        {
+          "id": "st-500",
+          "amount": 500,
+          "price": 549,
+          "oldPrice": 599,
+          "type": "currency"
+        },
+        {
+          "id": "st-1000",
+          "amount": 1000,
+          "price": 1099,
+          "oldPrice": 1199,
+          "popular": true,
+          "type": "currency"
+        },
+        {
+          "id": "st-2000",
+          "amount": 2000,
+          "price": 2199,
+          "oldPrice": 2399,
+          "type": "currency"
+        },
+        {
+          "id": "st-5000",
+          "amount": 5000,
+          "price": 5399,
+          "oldPrice": 5799,
+          "bonus": 100,
+          "type": "currency"
+        },
+        {
+          "id": "steam-ea-play",
+          "type": "subscription",
+          "label": "EA Play · 1 месяц",
+          "price": 599,
+          "oldPrice": 699,
+          "popular": true
+        }
+      ]
+    },
+    {
+      "id": "minecraft",
+      "image": "/images/games/minecraft.webp",
+      "title": "Minecraft",
+      "currency": "Minecoins",
+      "emoji": "⛏️",
+      "category": "Песочницы",
+      "platform": "PC · Mobile · Console",
+      "delivery": "2–10 мин",
+      "rating": 4.8,
+      "reviews": 6120,
+      "accent": [
+        "#16a34a",
+        "#84cc16"
+      ],
+      "description": "Minecoins открывают доступ к картам, текстурам и скинам в Minecraft Marketplace. Пополнение на аккаунт Microsoft по нику.",
+      "features": [
+        "Нужен ник Microsoft",
+        "Без пароля",
+        "Все платформы"
+      ],
+      "products": [
+        {
+          "id": "mc-1720",
+          "amount": 1720,
+          "price": 649,
+          "oldPrice": 749,
+          "type": "currency"
+        },
+        {
+          "id": "mc-3500",
+          "amount": 3500,
+          "price": 1299,
+          "oldPrice": 1499,
+          "popular": true,
+          "type": "currency"
+        },
+        {
+          "id": "mc-17200",
+          "amount": 17200,
+          "price": 5499,
+          "oldPrice": 5999,
+          "bonus": 500,
+          "type": "currency"
+        },
+        {
+          "id": "minecraft-realms-plus",
+          "type": "subscription",
+          "label": "Realms Plus · 30 дней",
+          "price": 799,
+          "oldPrice": 899,
+          "popular": true
+        },
+        {
+          "id": "minecraft-skin-spooky",
+          "type": "skin",
+          "label": "Набор скинов «Spooky»",
+          "price": 499,
+          "oldPrice": 599
+        },
+        {
+          "id": "minecraft-boost",
+          "type": "boost",
+          "label": "Прокачка аккаунта · 30 уровней",
+          "price": 1199,
+          "oldPrice": 1399
+        }
+      ]
+    },
+    {
+      "id": "world-of-tanks",
+      "image": "/images/games/world-of-tanks.webp",
+      "title": "World of Tanks",
+      "currency": "Золото",
+      "emoji": "🛡️",
+      "category": "Стратегии",
+      "platform": "PC",
+      "delivery": "2–7 мин",
+      "rating": 4.7,
+      "reviews": 3590,
+      "accent": [
+        "#64748b",
+        "#f59e0b"
+      ],
+      "description": "Игровое золото для премиум-техники, снаряжения и переводов в свободный опыт. Зачисление по нику в игре.",
+      "features": [
+        "Нужен ник в игре",
+        "Быстрое зачисление",
+        "Регион RU / EU"
+      ],
+      "products": [
+        {
+          "id": "wot-1000",
+          "amount": 1000,
+          "price": 449,
+          "oldPrice": 499,
+          "type": "currency"
+        },
+        {
+          "id": "wot-3000",
+          "amount": 3000,
+          "price": 1299,
+          "oldPrice": 1499,
+          "popular": true,
+          "type": "currency"
+        },
+        {
+          "id": "wot-6500",
+          "amount": 6500,
+          "price": 2699,
+          "oldPrice": 2999,
+          "bonus": 250,
+          "type": "currency"
+        },
+        {
+          "id": "wot-15000",
+          "amount": 15000,
+          "price": 5999,
+          "oldPrice": 6599,
+          "bonus": 500,
+          "type": "currency"
+        },
+        {
+          "id": "wot-premium-30",
+          "type": "subscription",
+          "label": "Премиум аккаунт · 30 дней",
+          "price": 699,
+          "oldPrice": 799,
+          "popular": true
+        },
+        {
+          "id": "wot-skin-legend",
+          "type": "skin",
+          "label": "Стиль «Легенда»",
+          "price": 1199,
+          "oldPrice": 1399
+        },
+        {
+          "id": "wot-boost",
+          "type": "boost",
+          "label": "Прокачка аккаунта · 10 уровней",
+          "price": 1999,
+          "oldPrice": 2399
+        }
+      ]
+    },
+    {
+      "id": "mobile-legends",
+      "image": "/images/games/mobile-legends.webp",
+      "title": "Mobile Legends",
+      "currency": "Алмазы",
+      "emoji": "🗡️",
+      "category": "Мобильные",
+      "platform": "iOS · Android",
+      "delivery": "1–5 мин",
+      "rating": 4.8,
+      "reviews": 4870,
+      "accent": [
+        "#4f46e5",
+        "#22d3ee"
+      ],
+      "description": "Алмазы Mobile Legends: Bang Bang для героев, скинов и пропуска. Зачисляем по ID и Zone ID вашего аккаунта.",
+      "features": [
+        "Нужен ID и Zone ID",
+        "Быстрая доставка",
+        "Безопасно"
+      ],
+      "products": [
+        {
+          "id": "ml-275",
+          "amount": 275,
+          "price": 649,
+          "oldPrice": 749,
+          "type": "currency"
+        },
+        {
+          "id": "ml-1100",
+          "amount": 1100,
+          "price": 2399,
+          "oldPrice": 2699,
+          "popular": true,
+          "type": "currency"
+        },
+        {
+          "id": "ml-2750",
+          "amount": 2750,
+          "price": 5499,
+          "oldPrice": 5999,
+          "bonus": 150,
+          "type": "currency"
+        },
+        {
+          "id": "ml-5500",
+          "amount": 5500,
+          "price": 10499,
+          "oldPrice": 11499,
+          "bonus": 400,
+          "type": "currency"
+        },
+        {
+          "id": "ml-starlight-pass",
+          "type": "subscription",
+          "label": "Starlight Pass · месяц",
+          "price": 649,
+          "oldPrice": 749,
+          "popular": true
+        },
+        {
+          "id": "ml-skin-gusion",
+          "type": "skin",
+          "label": "Скин «Gusion»",
+          "price": 1699,
+          "oldPrice": 1899
+        },
+        {
+          "id": "ml-boost",
+          "type": "boost",
+          "label": "Буст ранга · до Legend",
+          "price": 2799,
+          "oldPrice": 3299
+        }
+      ]
+    },
+    {
+      "id": "league-of-legends",
+      "image": "/images/games/league-of-legends.webp",
+      "title": "League of Legends",
+      "currency": "Riot Points",
+      "emoji": "🌀",
+      "category": "MOBA",
+      "platform": "PC",
+      "delivery": "2–6 мин",
+      "rating": 4.9,
+      "reviews": 5280,
+      "accent": [
+        "#0891b2",
+        "#facc15"
+      ],
+      "description": "Riot Points для скинов, чемпионов и пропуска события в League of Legends. Пополнение по Riot ID без доступа к аккаунту.",
+      "features": [
+        "Пополнение по Riot ID",
+        "Без пароля",
+        "Все серверы"
+      ],
+      "products": [
+        {
+          "id": "lol-650",
+          "amount": 650,
+          "price": 649,
+          "oldPrice": 699,
+          "type": "currency"
+        },
+        {
+          "id": "lol-1380",
+          "amount": 1380,
+          "price": 1299,
+          "oldPrice": 1499,
+          "popular": true,
+          "type": "currency"
+        },
+        {
+          "id": "lol-2800",
+          "amount": 2800,
+          "price": 2499,
+          "oldPrice": 2799,
+          "bonus": 100,
+          "type": "currency"
+        },
+        {
+          "id": "lol-5000",
+          "amount": 5000,
+          "price": 4299,
+          "oldPrice": 4699,
+          "bonus": 250,
+          "type": "currency"
+        },
+        {
+          "id": "lol-event-pass",
+          "type": "subscription",
+          "label": "Пропуск события · 30 дней",
+          "price": 899,
+          "oldPrice": 999,
+          "popular": true
+        },
+        {
+          "id": "lol-skin-lux",
+          "type": "skin",
+          "label": "Скин «Lux Elementalist»",
+          "price": 1899,
+          "oldPrice": 2199
+        },
+        {
+          "id": "lol-boost",
+          "type": "boost",
+          "label": "Прокачка аккаунта · 30 уровень",
+          "price": 1899,
+          "oldPrice": 2199
+        }
+      ]
+    }
+  ],
+  "returnReasons": [
+    {
+      "id": "not-credited",
+      "label": "Товар не зачислен",
+      "hint": "Оплата прошла, но валюта не появилась на аккаунте"
+    },
+    {
+      "id": "partially-credited",
+      "label": "Зачислено меньше, чем заказано",
+      "hint": "Пришла только часть валюты или товаров"
+    },
+    {
+      "id": "wrong-account",
+      "label": "Зачислено на другой аккаунт",
+      "hint": "В заказе был указан не тот никнейм или ID"
+    },
+    {
+      "id": "wrong-product",
+      "label": "Пришёл не тот товар",
+      "hint": "Игра, пакет или скин отличаются от заказа"
+    },
+    {
+      "id": "duplicate-charge",
+      "label": "Списали деньги дважды",
+      "hint": "За один заказ прошло два платежа"
+    },
+    {
+      "id": "not-needed",
+      "label": "Купил по ошибке",
+      "hint": "Заказ больше не нужен, товар не использован"
+    },
+    {
+      "id": "other",
+      "label": "Другая причина",
+      "hint": "Опишите ситуацию в комментарии",
+      "commentRequired": true
+    }
+  ],
+  "returnRejectReasons": [
+    {
+      "id": "already-credited",
+      "label": "Товар зачислен на аккаунт",
+      "hint": "Проверили по логам — валюта пришла в полном объёме"
+    },
+    {
+      "id": "wrong-nickname",
+      "label": "Неверный никнейм в заказе",
+      "hint": "Клиент указал чужой или несуществующий аккаунт"
+    },
+    {
+      "id": "used-product",
+      "label": "Товар уже использован",
+      "hint": "Валюта потрачена или прокачка выполнена"
+    },
+    {
+      "id": "outside-window",
+      "label": "Истёк срок возврата",
+      "hint": "С момента доставки прошло больше 14 дней"
+    },
+    {
+      "id": "duplicate-request",
+      "label": "Дублирующая заявка",
+      "hint": "По этому заказу уже есть обращение"
+    },
+    {
+      "id": "other",
+      "label": "Другая причина",
+      "hint": "Опишите причину отказа в комментарии",
+      "commentRequired": true
+    }
+  ],
+  "promoCodes": {
+    "GG10": {
+      "discount": 0.1,
+      "label": "−10% на весь заказ"
+    },
+    "NEW15": {
+      "discount": 0.15,
+      "label": "−15% для новых клиентов"
+    },
+    "VAULT20": {
+      "discount": 0.2,
+      "label": "−20% на заказ от 3 000 ₽",
+      "minTotal": 3000
+    },
+    "SPRING25": {
+      "discount": 0.25,
+      "label": "−25% на весенние заказы",
+      "minTotal": 2000,
+      "expiresAt": "2026-12-31",
+      "link": "/?promo=SPRING25"
+    }
+  }
+}

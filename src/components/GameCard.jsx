@@ -1,0 +1,78 @@
+import { Link } from 'react-router-dom'
+import Icon from './Icon.jsx'
+import { productTypes } from '../data/games.js'
+import { isStaffRole } from '../data/staff.js'
+import { useStore } from '../store/context.js'
+import { formatPrice } from '../utils/format.js'
+
+export default function GameCard({ game, type }) {
+  const { addToCart, user } = useStore()
+  const typedProducts = type ? game.products.filter((product) => product.type === type) : []
+  const products = typedProducts.length ? typedProducts : game.products
+  const linkType = typedProducts.length && type !== 'currency' ? type : undefined
+  const minPrice = products.length ? Math.min(...products.map((product) => product.price)) : 0
+  const typeInfo = productTypes.find((item) => item.id === linkType)
+  const subtitle = typeInfo && linkType !== 'currency' ? typeInfo.label : game.currency
+
+  // Если в карточке всего один товар — добавляем его в корзину плюсиком без перехода на страницу игры
+  const singleProduct = products.length === 1 ? products[0] : null
+  const isStaff = isStaffRole(user?.role)
+
+  const handleQuickAdd = (event) => {
+    event.preventDefault()
+    event.stopPropagation()
+    addToCart(game, singleProduct, 1)
+  }
+
+  return (
+    <Link
+      to={`/game/${game.id}${linkType ? `?type=${linkType}` : ''}`}
+      className="game-card"
+      style={{ '--accent-a': game.accent[0], '--accent-b': game.accent[1] }}
+    >
+      <div className="game-cover">
+        {game.image ? (
+          <img className="game-cover-img" src={game.image} alt="" loading="lazy" decoding="async" />
+        ) : (
+          <span className="game-emoji" aria-hidden="true">
+            {game.emoji}
+          </span>
+        )}
+        <span className="game-tag">{game.category}</span>
+        <span className="game-delivery">
+          <Icon name="bolt" size={12} /> {game.delivery}
+        </span>
+        <span className="game-cover-glow" aria-hidden="true" />
+      </div>
+      <div className="game-body">
+        <div className="game-title-wrap">
+          <h3>{game.title}</h3>
+          <p>{subtitle}</p>
+        </div>
+        <span className="game-rating">
+          <Icon name="star" size={13} /> {game.rating}
+        </span>
+      </div>
+      <div className="game-foot">
+        <span className="game-price-label">
+          от <b>{formatPrice(minPrice)}</b>
+        </span>
+        {singleProduct && !isStaff ? (
+          <button
+            type="button"
+            className="game-quick-add"
+            onClick={handleQuickAdd}
+            aria-label={`Добавить ${game.title} в корзину`}
+            title="Добавить в корзину"
+          >
+            <Icon name="plus" size={16} />
+          </button>
+        ) : (
+          <span className="game-arrow" aria-hidden="true">
+            <Icon name="arrowRight" size={16} />
+          </span>
+        )}
+      </div>
+    </Link>
+  )
+}

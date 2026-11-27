@@ -1,0 +1,26 @@
+import { Link } from 'react-router-dom'
+import Icon from '../components/Icon.jsx'
+
+export default function NotFound() {
+  return (
+    <div className="page not-found">
+      <div className="container">
+        <span className="not-found-code">404</span>
+        <span className="eyebrow">Страница не найдена</span>
+        <h1>Похоже, этот уровень ещё не открыт</h1>
+        <p>
+          Проверьте адрес или вернитесь в каталог — там 12 популярных игр и валюта с доставкой от
+          одной минуты.
+        </p>
+        <div className="empty-actions">
+          <Link to="/" className="btn btn-primary">
+            На главную
+          </Link>
+          <Link to="/catalog" className="btn btn-ghost">
+            В каталог <Icon name="arrowRight" size={16} />
+          </Link>
+        </div>
+      </div>
+    </div>
+  )
+}
