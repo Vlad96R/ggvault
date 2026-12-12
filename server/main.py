@@ -11,11 +11,13 @@ import random
 from contextlib import asynccontextmanager
 from datetime import date, datetime, timezone
 from typing import Annotated, Any
+from urllib import error as urllib_error
+from urllib import request as urllib_request
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, EmailStr, Field, model_validator
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session as DBSession
 
 from .catalog import (
@@ -28,7 +30,18 @@ from .catalog import (
     remove_promo,
 )
 from .database import Base, SessionLocal, engine, get_db
-from .models import Game, Order, OrderItem, PaymentMethod, Product, Session, User, utcnow
+from .models import (
+    AiConnection,
+    ChatRequest,
+    Game,
+    Order,
+    OrderItem,
+    PaymentMethod,
+    Product,
+    Session,
+    User,
+    utcnow,
+)
 from .ratelimit import BodySizeLimitMiddleware, RateLimitMiddleware
 from .security import create_token, hash_password, verify_password
 
@@ -61,13 +74,23 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
+@app.get("/health", tags=["service"])
+def health() -> dict[str, str]:
+    """Проверка доступности для хостинга и систем мониторинга."""
+    return {"status": "ok"}
+
+
 STAFF_ROLES = ("operator", "admin")
 ALL_STAFF_ROLES = STAFF_ROLES + ("booster",)
 ORDER_STATUSES = ("processing", "working", "delivered", "cancelled", "return_requested", "returned")
-# Статусы, из которых заказ уже нельзя двигать дальше
-FINAL_STATUSES = ("cancelled", "returned")
+# Отменённый и возвращённый заказ считаются финальными: вернуть их в работу
+# может только администратор.
+FINAL_ORDER_STATUSES = ("cancelled", "returned")
 RETURN_COMMENT_MIN = 5
 RETURN_COMMENT_MAX = 500
+# Сообщение чата: столько же, сколько maxLength у поля ввода на фронте
+CHAT_TEXT_MAX = 1000
 # Скриншоты выполнения: заказ на прокачку нельзя завершить без доказательств.
 # Лимиты согласованы с глобальным телом запроса 1 МБ (см. ratelimit.py):
 # 3 × 180 КБ данных ≈ 720 КБ в base64 — помещается с запасом.
@@ -76,6 +99,8 @@ SCREENSHOT_MAX_BYTES = 180_000  # размер одного файла посл�
 SCREENSHOT_TYPES_RE = re.compile(r"^data:image/(?:png|jpeg|webp);base64$")
 BOOSTER_EMAIL = "booster@ggvault.ru"
 EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
+# Свой системный промпт нейросети задаёт администратор в карточке подключения
+AI_PROMPT_MAX = 4000
 
 # Сидированные аккаунты сотрудников: [name, email, password, role, title, color]
 STAFF_SEED = [
@@ -92,6 +117,18 @@ class RegisterInput(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
+
+
+class StaffCreateInput(BaseModel):
+    """Новый сотрудник: создаёт только администратор из центра заказов."""
+
+    name: str = Field(min_length=1, max_length=120)
+    email: EmailStr
+    password: str = Field(min_length=8, max_length=128)
+    role: str = Field(pattern="^(operator|admin|booster)$")
+    title: str = Field(default="", max_length=120)
+    # Цвет аватара в списке команды; пусто — используется фиолетовый по умолчанию
+    color: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
 
 
 class LoginInput(BaseModel):
@@ -140,6 +177,38 @@ class PaymentMethodInput(BaseModel):
     holder: str | None = Field(default=None, max_length=120)
     wallet: str | None = Field(default=None, max_length=255)
     network: str | None = None
+
+
+class ChatRequestInput(BaseModel):
+    """Вопрос из чата, на который скрипт не смог ответить сам."""
+
+    text: str = Field(min_length=3, max_length=CHAT_TEXT_MAX)
+    # Гость опознаётся по id из localStorage — иначе ответ некому вернуть
+    guestId: str | None = Field(default=None, max_length=64)
+    orderCode: str | None = Field(default=None, max_length=20)
+    name: str | None = Field(default=None, max_length=120)
+    email: str | None = Field(default=None, max_length=180)
+
+
+class ChatReplyInput(BaseModel):
+    reply: str = Field(default="", max_length=CHAT_TEXT_MAX)
+    # new — вернуть обращение в очередь неотвеченных
+    status: str = Field(default="answered", pattern="^(answered|new)$")
+
+
+class ChatAskMessage(BaseModel):
+    """Предыдущая реплика диалога для контекста нейросети."""
+
+    role: str = Field(pattern="^(user|assistant)$")
+    content: str = Field(min_length=1, max_length=CHAT_TEXT_MAX)
+
+
+class ChatAskInput(BaseModel):
+    """Вопрос клиента, который передаётся активной нейросети."""
+
+    text: str = Field(min_length=3, max_length=CHAT_TEXT_MAX)
+    orderCode: str | None = Field(default=None, max_length=20)
+    history: list[ChatAskMessage] = Field(default_factory=list, max_length=10)
 
 
 # ---------- Каталог в БД: хелперы ----------
@@ -232,7 +301,7 @@ PROMO_TOTAL_MAX = PRICE_MAX
 
 
 class ProductInput(BaseModel):
-    type: str = Field(pattern="^(currency|subscription|skin|boost)$")
+    type: str = Field(pattern="^(currency|subscription|skin|boost|key)$")
     amount: int | None = Field(default=None, ge=1, le=AMOUNT_MAX)
     label: str | None = Field(default=None, max_length=120)
     price: int = Field(ge=1, le=PRICE_MAX)
@@ -279,6 +348,27 @@ class PromoInput(BaseModel):
     # Срок в формате ГГГГ-ММ-ДД (промокод действует весь указанный день);
     # None — бессрочный
     expiresAt: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+
+
+class AiConnectionInput(BaseModel):
+    """Подключение к нейросети: ключ API, базовый адрес, id модели и промпт."""
+
+    name: str = Field(default="", max_length=80)
+    apiKey: str = Field(min_length=1, max_length=512)
+    # Базовый адрес вида https://api.openai.com/v1 (без пробелов)
+    baseUrl: str = Field(min_length=8, max_length=255, pattern=r"^https?://\S+$")
+    modelId: str = Field(min_length=1, max_length=120, pattern=r"^\S+$")
+    # Системная инструкция: роль, тон и правила ответов модели.
+    # Пусто — сервер использует стандартный промпт поддержки.
+    prompt: str = Field(default="", max_length=AI_PROMPT_MAX)
+    isActive: bool = False
+
+
+class AiConnectionUpdateInput(BaseModel):
+    """Изменение подключения: выбор активной нейросети и/или её промпта."""
+
+    isActive: bool | None = None
+    prompt: str | None = Field(default=None, max_length=AI_PROMPT_MAX)
 
 
 # ---------- Вспомогательное ----------
@@ -392,16 +482,73 @@ def get_current_user(request: Request, db: DBSession = Depends(get_db)) -> User:
     return user
 
 
-def require_staff(user: User = Depends(get_current_user)) -> User:
-    if user.role not in ALL_STAFF_ROLES:
-        raise HTTPException(status_code=403, detail={"message": "Доступно только сотрудникам"})
-    return user
-
-
 def require_admin(user: User = Depends(get_current_user)) -> User:
     if user.role != "admin":
         raise HTTPException(status_code=403, detail={"message": "Доступно только администратору"})
     return user
+
+
+def get_optional_user(request: Request, db: DBSession = Depends(get_db)) -> User | None:
+    """Пользователь по токену или None: чат доступен и без входа в аккаунт."""
+    auth = request.headers.get("Authorization", "")
+    token = auth.removeprefix("Bearer ").strip()
+    if not token:
+        return None
+    session = db.get(Session, token)
+    if not session:
+        return None
+    return db.get(User, session.user_id)
+
+
+def require_support(user: User = Depends(get_current_user)) -> User:
+    """Ответ на обращение пишут операторы и администратор."""
+    if user.role not in STAFF_ROLES:
+        raise HTTPException(
+            status_code=403, detail={"message": "Чат разбирают только операторы поддержки"}
+        )
+    return user
+
+
+def require_staff(user: User = Depends(get_current_user)) -> User:
+    """Читать очередь может вся смена: уведомление о новом сообщении получают
+    и операторы, и исполнители — они должны видеть, о чём вопрос."""
+    if user.role not in ALL_STAFF_ROLES:
+        raise HTTPException(
+            status_code=403, detail={"message": "Чат доступен только сотрудникам"}
+        )
+    return user
+
+
+def unique_chat_code(db: DBSession) -> str:
+    while True:
+        code = f"CH-{random.randint(100000, 999999)}"
+        if not db.scalar(select(ChatRequest).where(ChatRequest.code == code)):
+            return code
+
+
+def chat_to_dict(chat: ChatRequest, *, for_staff: bool = True) -> dict[str, Any]:
+    data = {
+        "id": chat.code,
+        "text": chat.text,
+        "status": chat.status,
+        "orderCode": chat.order_code,
+        "createdAt": chat.created_at.isoformat(),
+        "updatedAt": chat.updated_at.isoformat(),
+        "reply": chat.reply_text or "",
+        "repliedAt": chat.replied_at.isoformat() if chat.replied_at else None,
+        "repliedBy": chat.replied_by_name,
+    }
+    # Данные о том, кто пишет, нужны только сотруднику: клиенту они не полезны
+    if for_staff:
+        data.update(
+            {
+                "name": chat.name,
+                "email": chat.email,
+                "userId": str(chat.user_id) if chat.user_id else None,
+                "guestId": chat.guest_id,
+            }
+        )
+    return data
 
 
 def make_session(db: DBSession, user: User) -> str:
@@ -468,6 +615,145 @@ def payment_method_to_dict(method: PaymentMethod) -> dict:
         "network": method.network,
         "createdAt": method.created_at.isoformat(),
     }
+
+
+def mask_api_key(api_key: str) -> str:
+    """Маска ключа для списка: полный ключ не покидает сервер."""
+    tail = api_key[-4:] if len(api_key) > 8 else ""
+    return f"••••{tail}" if tail else "••••••••"
+
+
+def ai_connection_to_dict(connection: AiConnection) -> dict[str, Any]:
+    return {
+        "id": str(connection.id),
+        "name": connection.name or connection.model_id,
+        "baseUrl": connection.base_url,
+        "modelId": connection.model_id,
+        "apiKeyPreview": mask_api_key(connection.api_key),
+        "prompt": connection.prompt or "",
+        "isActive": connection.is_active,
+        "createdAt": connection.created_at.isoformat(),
+        "updatedAt": connection.updated_at.isoformat(),
+    }
+
+
+# ---------- Нейросеть в чате поддержки ----------
+
+AI_REQUEST_TIMEOUT = 20  # секунд на ответ провайдера
+AI_MAX_TOKENS = 600
+AI_REPLY_MAX = 2000  # символов в ответе клиенту
+AI_HISTORY_MAX = 10  # последних реплик диалога
+
+AI_SUPPORT_PROMPT = """Ты — поддержка интернет-магазина игровой валюты GGVAULT.
+Отвечай кратко, вежливо и только на русском языке.
+Помогай с заказами, оплатой, возвратами и выбором товара.
+Если для ответа нужен номер заказа или e-mail, попроси их у клиента.
+Никогда не проси пароль, коды из SMS или полные данные банковской карты.
+Не обещай возврат денег: его рассматривает оператор.
+Не выдумывай статусы заказов, суммы и сроки — используй только контекст ниже.
+Если вопрос требует ручной проверки, предложи клиенту написать оператору."""
+
+AI_ORDER_STATUS_LABELS = {
+    "processing": "в обработке",
+    "working": "в работе",
+    "delivered": "доставлен",
+    "cancelled": "отменён",
+    "return_requested": "запрошен возврат",
+    "returned": "возвращён",
+}
+
+
+def get_active_ai_connection(db: DBSession) -> AiConnection | None:
+    """Активная нейросеть; если в БД несколько, берём последнюю изменённую."""
+    return db.scalar(
+        select(AiConnection)
+        .where(AiConnection.is_active.is_(True))
+        .order_by(AiConnection.updated_at.desc())
+    )
+
+
+def build_ai_messages(
+    payload: ChatAskInput, user: User | None, db: DBSession, system_prompt: str
+) -> list[dict[str, str]]:
+    """Системная инструкция + проверенный контекст заказа + история диалога."""
+    messages: list[dict[str, str]] = [
+        {"role": "system", "content": system_prompt.strip() or AI_SUPPORT_PROMPT}
+    ]
+
+    order_code = (payload.orderCode or "").strip().upper() or None
+    if order_code and user is not None:
+        order = db.scalar(select(Order).where(Order.code == order_code))
+        # Заказ показываем нейросети, только если он принадлежит этому клиенту
+        if order and order.user_id == user.id:
+            status = AI_ORDER_STATUS_LABELS.get(order.status, order.status)
+            messages.append(
+                {
+                    "role": "system",
+                    "content": f"Заказ {order.code}: статус {status}, сумма {order.total} руб.",
+                }
+            )
+
+    for item in payload.history[-AI_HISTORY_MAX:]:
+        messages.append({"role": item.role, "content": item.content})
+    messages.append({"role": "user", "content": payload.text.strip()})
+    return messages
+
+
+def request_ai_reply(connection: AiConnection, messages: list[dict[str, str]]) -> str:
+    """Запрос к OpenAI-совместимому API. Ключ остаётся на сервере."""
+    url = connection.base_url.rstrip("/")
+    if not url.endswith("/chat/completions"):
+        url = f"{url}/chat/completions"
+
+    body = json.dumps(
+        {
+            "model": connection.model_id,
+            "messages": messages,
+            "temperature": 0.3,
+            "max_tokens": AI_MAX_TOKENS,
+        },
+        ensure_ascii=False,
+    ).encode("utf-8")
+
+    request_error = {
+        "message": "Нейросеть не смогла ответить. Передайте вопрос оператору или попробуйте позже."
+    }
+    try:
+        request = urllib_request.Request(
+            url,
+            data=body,
+            method="POST",
+            headers={
+                "Authorization": f"Bearer {connection.api_key}",
+                "Content-Type": "application/json",
+                "Accept": "application/json",
+            },
+        )
+        with urllib_request.urlopen(request, timeout=AI_REQUEST_TIMEOUT) as response:
+            raw = response.read(2_000_000)
+    except urllib_error.HTTPError:
+        raise HTTPException(status_code=502, detail=request_error)
+    except (urllib_error.URLError, TimeoutError, OSError, ValueError):
+        raise HTTPException(status_code=502, detail=request_error)
+
+    try:
+        data = json.loads(raw.decode("utf-8", errors="replace"))
+        content = data["choices"][0]["message"]["content"]
+    except (ValueError, KeyError, IndexError, TypeError):
+        raise HTTPException(status_code=502, detail=request_error)
+
+    # Некоторые провайдеры отдают content списком частей
+    if isinstance(content, list):
+        content = "".join(
+            part.get("text", "") for part in content if isinstance(part, dict)
+        )
+    if not isinstance(content, str):
+        raise HTTPException(status_code=502, detail=request_error)
+
+    content = content.strip()
+    if not content:
+        raise HTTPException(status_code=502, detail=request_error)
+    return content[:AI_REPLY_MAX]
 
 
 # ---------- Маршруты ----------
@@ -749,6 +1035,7 @@ def update_order(
         raise HTTPException(status_code=404, detail={"message": "Заказ не найден"})
 
     is_staff = user.role in STAFF_ROLES
+    is_admin = user.role == "admin"
     is_booster = user.role == "booster"
     is_owner = order.user_id == user.id
     if not (is_staff or is_booster or is_owner):
@@ -785,10 +1072,27 @@ def update_order(
             raise HTTPException(
                 status_code=400, detail={"message": "Заказ уже возвращён"}
             )
-        # Клиент не может менять статус своего заказа — только сотрудники
-        # и исполнитель (в рамках своих заказов на прокачку).
-        if is_staff:
+        # Клиент не может менять статус своего заказа. Администратор может всё,
+        # оператор — только свои заказы и заявки на возврат, исполнитель —
+        # только свои заказы на прокачку.
+        if is_admin:
             allowed = True
+        elif user.role == "operator":
+            is_mine = order.assigned_to == user.id or payload.assignedTo == user.id
+            handles_return = previous_status == "return_requested" and payload.status in (
+                "returned",
+                "delivered",
+            )
+            if previous_status in FINAL_ORDER_STATUSES:
+                allowed = False
+            elif handles_return:
+                allowed = True
+            else:
+                allowed = is_mine and payload.status in (
+                    "working",
+                    "delivered",
+                    "cancelled",
+                )
         elif is_booster:
             allowed = payload.status in ("working", "delivered") and (
                 order.assigned_to == user.id or payload.assignedTo == user.id
@@ -837,6 +1141,25 @@ def update_order(
             if order.assigned_to is not None:
                 raise HTTPException(
                     status_code=403, detail={"message": "Заказ уже назначен на другого исполнителя"}
+                )
+            assignee = user
+        elif user.role == "operator":
+            # Оператор берёт свободный заказ на себя; переназначать и снимать
+            # сотрудников может только администратор.
+            if payload.assignedTo is None:
+                raise HTTPException(
+                    status_code=403,
+                    detail={"message": "Снять сотрудника с заказа может только администратор"},
+                )
+            if payload.assignedTo != user.id:
+                raise HTTPException(
+                    status_code=403,
+                    detail={"message": "Оператор может взять в работу только себя"},
+                )
+            if order.assigned_to not in (None, user.id):
+                raise HTTPException(
+                    status_code=403,
+                    detail={"message": "Заказ уже назначен на другого сотрудника"},
                 )
             assignee = user
         elif payload.assignedTo is None:
@@ -917,6 +1240,35 @@ def list_staff(
 ) -> dict:
     staff = db.scalars(select(User).where(User.role.in_(ALL_STAFF_ROLES))).all()
     return {"staff": [user_to_dict(member) for member in staff]}
+
+
+@app.post("/api/staff", status_code=201)
+def create_staff(
+    payload: StaffCreateInput,
+    user: User = Depends(require_admin),
+    db: DBSession = Depends(get_db),
+) -> dict:
+    """Администратор добавляет сотрудника: оператора, исполнителя или админа."""
+    email = payload.email.lower()
+    if db.scalar(select(User).where(User.email == email)):
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "message": "Аккаунт с такой почтой уже зарегистрирован",
+                "field": "email",
+            },
+        )
+    member = User(
+        name=payload.name.strip(),
+        email=email,
+        password_hash=hash_password(payload.password),
+        role=payload.role,
+        title=payload.title.strip() or None,
+        color=payload.color or None,
+    )
+    db.add(member)
+    db.commit()
+    return {"staff": user_to_dict(member)}
 
 
 # ---------- Способы оплаты ----------
@@ -1087,6 +1439,110 @@ def delete_promo_route(
     return {"ok": True}
 
 
+# ---------- Нейросети ----------
+# Администратор добавляет подключение к API языковой модели: ключ, базовый
+# адрес и id модели. Ключ хранится в БД и в ответах показывается только маской.
+
+@app.get("/api/ai/connections")
+def list_ai_connections(
+    user: User = Depends(require_admin),
+    db: DBSession = Depends(get_db),
+) -> dict[str, Any]:
+    connections = db.scalars(
+        select(AiConnection).order_by(AiConnection.created_at.desc())
+    ).all()
+    return {"connections": [ai_connection_to_dict(item) for item in connections]}
+
+
+@app.post("/api/ai/connections", status_code=201)
+def create_ai_connection(
+    payload: AiConnectionInput,
+    user: User = Depends(require_admin),
+    db: DBSession = Depends(get_db),
+) -> dict[str, Any]:
+    base_url = payload.baseUrl.strip().rstrip("/")
+    model_id = payload.modelId.strip()
+    api_key = payload.apiKey.strip()
+    if not api_key:
+        raise HTTPException(
+            status_code=400,
+            detail={"message": "Укажите API-ключ", "field": "apiKey"},
+        )
+
+    duplicate = db.scalar(
+        select(AiConnection).where(
+            AiConnection.base_url == base_url,
+            AiConnection.model_id == model_id,
+        )
+    )
+    if duplicate:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "message": "Такая нейросеть уже добавлена — измените адрес или id модели",
+                "field": "modelId",
+            },
+        )
+
+    connections = db.scalars(select(AiConnection)).all()
+    is_active = payload.isActive or not connections
+    if is_active:
+        for connection in connections:
+            connection.is_active = False
+
+    connection = AiConnection(
+        name=payload.name.strip() or model_id,
+        base_url=base_url,
+        model_id=model_id,
+        api_key=api_key,
+        prompt=payload.prompt.strip(),
+        is_active=is_active,
+    )
+    db.add(connection)
+    db.commit()
+    return {"connection": ai_connection_to_dict(connection)}
+
+
+@app.patch("/api/ai/connections/{connection_id}")
+def update_ai_connection(
+    connection_id: int,
+    payload: AiConnectionUpdateInput,
+    user: User = Depends(require_admin),
+    db: DBSession = Depends(get_db),
+) -> dict[str, Any]:
+    connection = db.get(AiConnection, connection_id)
+    if connection is None:
+        raise HTTPException(status_code=404, detail={"message": "Нейросеть не найдена"})
+
+    # Активной может быть только одна нейросеть
+    if payload.isActive is not None:
+        if payload.isActive:
+            for other in db.scalars(
+                select(AiConnection).where(AiConnection.id != connection_id)
+            ).all():
+                other.is_active = False
+        connection.is_active = payload.isActive
+    if payload.prompt is not None:
+        connection.prompt = payload.prompt.strip()
+    connection.updated_at = utcnow()
+    db.commit()
+    return {"connection": ai_connection_to_dict(connection)}
+
+
+@app.delete("/api/ai/connections/{connection_id}")
+def delete_ai_connection(
+    connection_id: int,
+    user: User = Depends(require_admin),
+    db: DBSession = Depends(get_db),
+) -> dict:
+    connection = db.get(AiConnection, connection_id)
+    if connection is None:
+        raise HTTPException(status_code=404, detail={"message": "Нейросеть не найдена"})
+    db.delete(connection)
+    db.commit()
+    return {"ok": True}
+
+
 # ---------- Каталог в БД ----------
 
 @app.get("/api/catalog")
@@ -1167,14 +1623,193 @@ def create_game_product(
     return {"gameId": game_id, "product": product_to_dict(product)}
 
 
+# ---------- Чат поддержки ----------
+# Скриптовые ответы живут во фронте (SupportChat.jsx). Нераспознанный вопрос
+# пробует закрыть активная нейросеть. В очередь оператора обращение попадает
+# только когда клиент явно просит связаться с оператором.
+
+@app.post("/api/chat/ask")
+def ask_chat_ai(
+    payload: ChatAskInput,
+    user: User | None = Depends(get_optional_user),
+    db: DBSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Ответ нейросети на вопрос клиента. Ключ API клиенту не передаётся."""
+    connection = get_active_ai_connection(db)
+    if connection is None:
+        raise HTTPException(
+            status_code=503,
+            detail={"message": "Нейросеть не подключена — передайте вопрос оператору"},
+        )
+    reply = request_ai_reply(
+        connection,
+        build_ai_messages(payload, user, db, connection.prompt or AI_SUPPORT_PROMPT),
+    )
+    return {"reply": reply, "source": "ai", "model": connection.model_id}
+
+
+@app.post("/api/chat/requests", status_code=201)
+def create_chat_request(
+    payload: ChatRequestInput,
+    response: Response,
+    user: User | None = Depends(get_optional_user),
+    db: DBSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Сообщение клиента, на которое скрипт не ответил — в очередь оператора."""
+    text = payload.text.strip()
+    if len(text) < 3:
+        raise HTTPException(
+            status_code=400,
+            detail={"message": "Опишите вопрос подробнее — минимум 3 символа", "field": "text"},
+        )
+    guest_id = (payload.guestId or "").strip() or None
+    if user is None and not guest_id:
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "message": "Не удалось определить, кому отвечать — обновите страницу",
+                "field": "text",
+            },
+        )
+
+    order_code = (payload.orderCode or "").strip().upper() or None
+    if order_code and not re.fullmatch(r"GG-\d{4,}", order_code):
+        order_code = None
+
+    # Одно открытое обращение на клиента: если он ещё раз просит оператора,
+    # не плодим дубликаты в очереди, а обновляем текст уже существующего
+    # обращения и отдаём клиенту тот же номер. Гостевое обращение (user_id
+    # пуст) подхватываем и после входа в аккаунт, но чужой аккаунт с тем же
+    # браузерным guest_id не трогаем.
+    identity = []
+    if user is not None:
+        identity.append(ChatRequest.user_id == user.id)
+    if guest_id:
+        identity.append(
+            and_(ChatRequest.user_id.is_(None), ChatRequest.guest_id == guest_id)
+        )
+    existing = (
+        db.scalars(
+            select(ChatRequest)
+            .where(ChatRequest.status == "new", or_(*identity))
+            .order_by(ChatRequest.created_at.desc())
+        ).first()
+        if identity
+        else None
+    )
+    if existing is not None:
+        changed = False
+        if existing.text.strip() != text:
+            existing.text = text
+            changed = True
+        if order_code and existing.order_code != order_code:
+            existing.order_code = order_code
+            changed = True
+        if changed:
+            existing.updated_at = utcnow()
+            db.commit()
+        response.status_code = 200
+        return {"request": chat_to_dict(existing, for_staff=False)}
+
+    chat = ChatRequest(
+        code=unique_chat_code(db),
+        user_id=user.id if user else None,
+        guest_id=guest_id,
+        name=(user.name if user else (payload.name or "").strip()),
+        email=(user.email if user else ((payload.email or "").strip().lower() or None)),
+        text=text,
+        order_code=order_code,
+    )
+    db.add(chat)
+    db.commit()
+    return {"request": chat_to_dict(chat, for_staff=False)}
+
+
+@app.get("/api/chat/mine")
+def my_chat_requests(
+    guestId: str | None = None,
+    user: User | None = Depends(get_optional_user),
+    db: DBSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Свои обращения и ответы на них — клиент показывает их в чате."""
+    guest_id = (guestId or "").strip() or None
+    if user and guest_id:
+        # Гость написал до входа в аккаунт — после входа видит оба потока
+        query = select(ChatRequest).where(
+            or_(ChatRequest.user_id == user.id, ChatRequest.guest_id == guest_id)
+        )
+    elif user:
+        query = select(ChatRequest).where(ChatRequest.user_id == user.id)
+    elif guest_id:
+        query = select(ChatRequest).where(ChatRequest.guest_id == guest_id)
+    else:
+        return {"requests": []}
+    rows = db.scalars(query.order_by(ChatRequest.created_at)).all()
+    return {"requests": [chat_to_dict(row, for_staff=False) for row in rows]}
+
+
+@app.get("/api/chat/requests")
+def list_chat_requests(
+    user: User = Depends(require_staff),
+    db: DBSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Очередь обращений: читает вся смена, отвечают операторы и админ."""
+    rows = db.scalars(select(ChatRequest).order_by(ChatRequest.created_at.desc())).all()
+    return {"requests": [chat_to_dict(row) for row in rows]}
+
+
+@app.patch("/api/chat/requests/{code}")
+def reply_chat_request(
+    code: str,
+    payload: ChatReplyInput,
+    user: User = Depends(require_support),
+    db: DBSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Ответ оператора: клиент получит его в чате при следующем опросе."""
+    chat = db.scalar(select(ChatRequest).where(ChatRequest.code == code))
+    if chat is None:
+        raise HTTPException(status_code=404, detail={"message": "Обращение не найдено"})
+
+    reply = payload.reply.strip()
+    if payload.status == "answered" and not reply:
+        raise HTTPException(
+            status_code=400,
+            detail={"message": "Введите текст ответа", "field": "reply"},
+        )
+
+    now = utcnow()
+    chat.status = payload.status
+    if reply:
+        chat.reply_text = reply
+        chat.replied_by_id = user.id
+        chat.replied_by_name = user.name
+        chat.replied_at = now
+    chat.updated_at = now
+    db.commit()
+    return {"request": chat_to_dict(chat)}
+
+
 def seed_catalog(db: DBSession) -> None:
-    """Первичный перенос каталога из shared/catalog.json в БД (таблицы пусты)."""
-    if db.scalar(select(func.count()).select_from(Game)):
-        return
+    """Переносит каталог из shared/catalog.json в БД.
+
+    При первом запуске создаёт все игры, при следующих — добавляет новые
+    игры и подставляет обложки, если у существующей записи картинки ещё нет.
+    Правки админа и заказы не затрагиваются.
+    """
     with CATALOG_PATH.open(encoding="utf-8") as catalog_file:
         data = json.load(catalog_file)
     games = data.get("games", [])
+    existing = {game.id: game for game in db.scalars(select(Game)).all()}
+    added = 0
+    images_updated = 0
     for position, game_data in enumerate(games):
+        game = existing.get(game_data["id"])
+        if game is not None:
+            image = game_data.get("image", "")
+            if image and not game.image:
+                game.image = image
+                images_updated += 1
+            continue
         game = Game(
             id=game_data["id"],
             image=game_data.get("image", ""),
@@ -1209,13 +1844,43 @@ def seed_catalog(db: DBSession) -> None:
                 )
             )
         db.add(game)
-    db.commit()
-    product_count = db.scalar(select(func.count()).select_from(Product))
-    print(f"Каталог перенесён в БД: {len(games)} игр, {product_count} товаров")
+        existing[game_data["id"]] = game
+        added += 1
+    if added or images_updated:
+        db.commit()
+        product_count = db.scalar(select(func.count()).select_from(Product))
+        changes = []
+        if added:
+            changes.append(f"добавлено {added} игр")
+        if images_updated:
+            changes.append(f"обложек {images_updated}")
+        print(
+            f"Каталог синхронизирован: {', '.join(changes)}; "
+            f"всего {len(existing)} игр и {product_count} товаров"
+        )
+
+
+def ensure_ai_prompt_column() -> None:
+    """Добавляет prompt в уже существующую таблицу ai_connections (SQLite).
+
+    Base.metadata.create_all создаёт только недостающие таблицы, но не меняет
+    старые. Поэтому после обновления кода колонку добавляем отдельно.
+    """
+    with engine.begin() as connection:
+        columns = {
+            row[1]
+            for row in connection.exec_driver_sql("PRAGMA table_info(ai_connections)")
+        }
+        if "prompt" not in columns:
+            connection.exec_driver_sql(
+                "ALTER TABLE ai_connections ADD COLUMN prompt TEXT NOT NULL DEFAULT ''"
+            )
+            print("Добавлено поле prompt в таблицу ai_connections")
 
 
 def seed() -> None:
     Base.metadata.create_all(engine)
+    ensure_ai_prompt_column()
     with SessionLocal() as db:
         seed_catalog(db)
         if not db.scalar(select(User).limit(1)):

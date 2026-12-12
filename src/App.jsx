@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import CartDrawer from './components/CartDrawer.jsx'
+import ChatAlerts from './components/ChatAlerts.jsx'
 import Footer from './components/Footer.jsx'
 import Header from './components/Header.jsx'
 import ScrollToTop from './components/ScrollToTop.jsx'
@@ -58,7 +59,10 @@ function StaffOnly({ children }) {
 
 export default function App() {
   const { pathname } = useLocation()
-  const { games } = useStore()
+  const { games, user } = useStore()
+  // Чат поддержки — клиентский виджет. У сотрудников вместо него панель
+  // «Обращения из чата» в центре заказов, поэтому лаунчер им не показываем
+  const showSupportChat = !isStaffRole(user?.role)
 
   useEffect(() => {
     const game = pathname.startsWith('/game/')
@@ -104,7 +108,9 @@ export default function App() {
       </main>
       <Footer />
       <CartDrawer />
-      <SupportChat />
+      {showSupportChat && <SupportChat />}
+      {/* Окно уведомлений о новых сообщениях в чате — только для смены */}
+      {isStaffRole(user?.role) && <ChatAlerts />}
       <Toasts />
     </>
   )

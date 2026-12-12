@@ -63,6 +63,61 @@ class PaymentMethod(Base):
     user: Mapped[User] = relationship(back_populates="payment_methods")
 
 
+class AiConnection(Base):
+    """Подключение к API языковой модели, добавленное администратором.
+
+    api_key хранится на сервере и никогда не отдаётся клиенту целиком:
+    в ответах API видна только маска из последних символов.
+    """
+
+    __tablename__ = "ai_connections"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(80), default="")
+    base_url: Mapped[str] = mapped_column(String(255))
+    model_id: Mapped[str] = mapped_column(String(120))
+    api_key: Mapped[str] = mapped_column(String(512))
+    # Системная инструкция для модели. Пусто — используется стандартный промпт
+    # поддержки из server/main.py.
+    prompt: Mapped[str] = mapped_column(Text, default="")
+    is_active: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
+
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ChatRequest(Base):
+    """Обращение из чата поддержки, которое скрипт не смог закрыть сам.
+
+    Такие сообщения ждут оператора: он отвечает из центра заказов, а ответ
+    клиент получает при опросе /api/chat/mine. Гость опознаётся по guest_id
+    из localStorage, авторизованный клиент — по user_id.
+    """
+
+    __tablename__ = "chat_requests"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    code: Mapped[str] = mapped_column(String(20), unique=True, index=True)  # CH-123456
+    user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id"), nullable=True, index=True
+    )
+    guest_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+
+    name: Mapped[str] = mapped_column(String(120), default="")
+    email: Mapped[str | None] = mapped_column(String(180), nullable=True)
+    text: Mapped[str] = mapped_column(Text, default="")
+    order_code: Mapped[str | None] = mapped_column(String(20), nullable=True)
+
+    status: Mapped[str] = mapped_column(String(20), default="new", index=True)  # new | answered
+    reply_text: Mapped[str] = mapped_column(Text, default="")
+    replied_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    replied_by_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    replied_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 class Order(Base):
     __tablename__ = "orders"
 

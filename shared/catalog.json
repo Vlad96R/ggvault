@@ -903,6 +903,3206 @@
           "oldPrice": 2199
         }
       ]
+    },
+    {
+      "id": "elden-ring",
+      "image": "/images/games/elden-ring.webp",
+      "title": "Elden Ring",
+      "currency": "Ключ активации",
+      "emoji": "🗡️",
+      "category": "RPG",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.5,
+      "reviews": 37680,
+      "accent": [
+        "#7c3aed",
+        "#22d3ee"
+      ],
+      "description": "«Elden Ring» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "elden-ring-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 3999,
+          "oldPrice": 4800,
+          "popular": true
+        }
+      ]
+    },
+    {
+      "id": "baldurs-gate-3",
+      "image": "/images/games/baldurs-gate-3.webp",
+      "title": "Baldur's Gate 3",
+      "currency": "Ключ активации",
+      "emoji": "🐉",
+      "category": "RPG",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.6,
+      "reviews": 37360,
+      "accent": [
+        "#f59e0b",
+        "#ef4444"
+      ],
+      "description": "«Baldur's Gate 3» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "baldurs-gate-3-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 3499,
+          "oldPrice": 4200,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "cyberpunk-2077",
+      "image": "/images/games/cyberpunk-2077.webp",
+      "title": "Cyberpunk 2077",
+      "currency": "Ключ активации",
+      "emoji": "🌆",
+      "category": "RPG",
+      "platform": "PC · GOG",
+      "delivery": "1–5 мин",
+      "rating": 4.7,
+      "reviews": 37040,
+      "accent": [
+        "#10b981",
+        "#3b82f6"
+      ],
+      "description": "«Cyberpunk 2077» — лицензионный ключ активации для PC · GOG. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "cyberpunk-2077-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 2499,
+          "oldPrice": 3000,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "the-witcher-3",
+      "image": "/images/games/the-witcher-3.webp",
+      "title": "The Witcher 3: Wild Hunt",
+      "currency": "Ключ активации",
+      "emoji": "🐺",
+      "category": "RPG",
+      "platform": "PC · GOG",
+      "delivery": "1–5 мин",
+      "rating": 4.8,
+      "reviews": 36720,
+      "accent": [
+        "#ec4899",
+        "#8b5cf6"
+      ],
+      "description": "«The Witcher 3: Wild Hunt» — лицензионный ключ активации для PC · GOG. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "the-witcher-3-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 1499,
+          "oldPrice": 1800,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "red-dead-redemption-2",
+      "image": "/images/games/red-dead-redemption-2.webp",
+      "title": "Red Dead Redemption 2",
+      "currency": "Ключ активации",
+      "emoji": "🤠",
+      "category": "Экшн",
+      "platform": "PC · Rockstar",
+      "delivery": "1–5 мин",
+      "rating": 4.9,
+      "reviews": 36400,
+      "accent": [
+        "#06b6d4",
+        "#6366f1"
+      ],
+      "description": "«Red Dead Redemption 2» — лицензионный ключ активации для PC · Rockstar. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "red-dead-redemption-2-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 2999,
+          "oldPrice": 3600,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "grand-theft-auto-v",
+      "image": "/images/games/grand-theft-auto-v.webp",
+      "title": "Grand Theft Auto V",
+      "currency": "Ключ активации",
+      "emoji": "🚗",
+      "category": "Экшн",
+      "platform": "PC · Rockstar",
+      "delivery": "1–5 мин",
+      "rating": 5.0,
+      "reviews": 36080,
+      "accent": [
+        "#ef4444",
+        "#f97316"
+      ],
+      "description": "«Grand Theft Auto V» — лицензионный ключ активации для PC · Rockstar. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "grand-theft-auto-v-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 1999,
+          "oldPrice": 2400,
+          "popular": true
+        }
+      ]
+    },
+    {
+      "id": "hogwarts-legacy",
+      "image": "/images/games/hogwarts-legacy.webp",
+      "title": "Hogwarts Legacy",
+      "currency": "Ключ активации",
+      "emoji": "🧙",
+      "category": "RPG",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.5,
+      "reviews": 35760,
+      "accent": [
+        "#84cc16",
+        "#14b8a6"
+      ],
+      "description": "«Hogwarts Legacy» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "hogwarts-legacy-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 2999,
+          "oldPrice": 3600,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "starfield",
+      "image": "/images/games/starfield.webp",
+      "title": "Starfield",
+      "currency": "Ключ активации",
+      "emoji": "🚀",
+      "category": "RPG",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.6,
+      "reviews": 35440,
+      "accent": [
+        "#eab308",
+        "#f43f5e"
+      ],
+      "description": "«Starfield» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "starfield-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 3499,
+          "oldPrice": 4200,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "fallout-4",
+      "image": "/images/games/fallout-4.webp",
+      "title": "Fallout 4",
+      "currency": "Ключ активации",
+      "emoji": "☢️",
+      "category": "RPG",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.7,
+      "reviews": 35120,
+      "accent": [
+        "#7c3aed",
+        "#22d3ee"
+      ],
+      "description": "«Fallout 4» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "fallout-4-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 1299,
+          "oldPrice": 1560,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "skyrim",
+      "image": "/images/games/skyrim.webp",
+      "title": "The Elder Scrolls V: Skyrim",
+      "currency": "Ключ активации",
+      "emoji": "🐲",
+      "category": "RPG",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.8,
+      "reviews": 34800,
+      "accent": [
+        "#f59e0b",
+        "#ef4444"
+      ],
+      "description": "«The Elder Scrolls V: Skyrim» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "skyrim-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 1599,
+          "oldPrice": 1920,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "dark-souls-3",
+      "image": "/images/games/dark-souls-3.webp",
+      "title": "Dark Souls III",
+      "currency": "Ключ активации",
+      "emoji": "⚔️",
+      "category": "RPG",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.9,
+      "reviews": 34480,
+      "accent": [
+        "#10b981",
+        "#3b82f6"
+      ],
+      "description": "«Dark Souls III» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "dark-souls-3-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 2499,
+          "oldPrice": 3000,
+          "popular": true
+        }
+      ]
+    },
+    {
+      "id": "sekiro",
+      "image": "/images/games/sekiro.webp",
+      "title": "Sekiro: Shadows Die Twice",
+      "currency": "Ключ активации",
+      "emoji": "🥷",
+      "category": "Экшн",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 5.0,
+      "reviews": 34160,
+      "accent": [
+        "#ec4899",
+        "#8b5cf6"
+      ],
+      "description": "«Sekiro: Shadows Die Twice» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "sekiro-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 2999,
+          "oldPrice": 3600,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "black-myth-wukong",
+      "image": "/images/games/black-myth-wukong.webp",
+      "title": "Black Myth: Wukong",
+      "currency": "Ключ активации",
+      "emoji": "🐒",
+      "category": "Экшн",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.5,
+      "reviews": 33840,
+      "accent": [
+        "#06b6d4",
+        "#6366f1"
+      ],
+      "description": "«Black Myth: Wukong» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "black-myth-wukong-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 3499,
+          "oldPrice": 4200,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "lies-of-p",
+      "image": "/images/games/lies-of-p.webp",
+      "title": "Lies of P",
+      "currency": "Ключ активации",
+      "emoji": "🤖",
+      "category": "RPG",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.6,
+      "reviews": 33520,
+      "accent": [
+        "#ef4444",
+        "#f97316"
+      ],
+      "description": "«Lies of P» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "lies-of-p-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 2499,
+          "oldPrice": 3000,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "persona-5-royal",
+      "image": "/images/games/persona-5-royal.webp",
+      "title": "Persona 5 Royal",
+      "currency": "Ключ активации",
+      "emoji": "🎭",
+      "category": "RPG",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.7,
+      "reviews": 33200,
+      "accent": [
+        "#84cc16",
+        "#14b8a6"
+      ],
+      "description": "«Persona 5 Royal» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "persona-5-royal-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 2999,
+          "oldPrice": 3600,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "metaphor-refantazio",
+      "image": "/images/games/metaphor-refantazio.webp",
+      "title": "Metaphor: ReFantazio",
+      "currency": "Ключ активации",
+      "emoji": "👑",
+      "category": "RPG",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.8,
+      "reviews": 32880,
+      "accent": [
+        "#eab308",
+        "#f43f5e"
+      ],
+      "description": "«Metaphor: ReFantazio» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "metaphor-refantazio-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 3999,
+          "oldPrice": 4800,
+          "popular": true
+        }
+      ]
+    },
+    {
+      "id": "monster-hunter-world",
+      "image": "/images/games/monster-hunter-world.webp",
+      "title": "Monster Hunter: World",
+      "currency": "Ключ активации",
+      "emoji": "🦖",
+      "category": "RPG",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.9,
+      "reviews": 32560,
+      "accent": [
+        "#7c3aed",
+        "#22d3ee"
+      ],
+      "description": "«Monster Hunter: World» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "monster-hunter-world-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 1999,
+          "oldPrice": 2400,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "monster-hunter-rise",
+      "image": "/images/games/monster-hunter-rise.webp",
+      "title": "Monster Hunter Rise",
+      "currency": "Ключ активации",
+      "emoji": "🐉",
+      "category": "RPG",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 5.0,
+      "reviews": 32240,
+      "accent": [
+        "#f59e0b",
+        "#ef4444"
+      ],
+      "description": "«Monster Hunter Rise» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "monster-hunter-rise-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 1799,
+          "oldPrice": 2160,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "monster-hunter-wilds",
+      "image": "/images/games/monster-hunter-wilds.webp",
+      "title": "Monster Hunter Wilds",
+      "currency": "Ключ активации",
+      "emoji": "🏹",
+      "category": "RPG",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.5,
+      "reviews": 31920,
+      "accent": [
+        "#10b981",
+        "#3b82f6"
+      ],
+      "description": "«Monster Hunter Wilds» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "monster-hunter-wilds-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 4999,
+          "oldPrice": 6000,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "resident-evil-4",
+      "image": "/images/games/resident-evil-4.webp",
+      "title": "Resident Evil 4",
+      "currency": "Ключ активации",
+      "emoji": "🧟",
+      "category": "Хорроры",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.6,
+      "reviews": 31600,
+      "accent": [
+        "#ec4899",
+        "#8b5cf6"
+      ],
+      "description": "«Resident Evil 4» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "resident-evil-4-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 2499,
+          "oldPrice": 3000,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "resident-evil-village",
+      "image": "/images/games/resident-evil-village.webp",
+      "title": "Resident Evil Village",
+      "currency": "Ключ активации",
+      "emoji": "🏰",
+      "category": "Хорроры",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.7,
+      "reviews": 31280,
+      "accent": [
+        "#06b6d4",
+        "#6366f1"
+      ],
+      "description": "«Resident Evil Village» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "resident-evil-village-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 1999,
+          "oldPrice": 2400,
+          "popular": true
+        }
+      ]
+    },
+    {
+      "id": "resident-evil-2",
+      "image": "/images/games/resident-evil-2.webp",
+      "title": "Resident Evil 2",
+      "currency": "Ключ активации",
+      "emoji": "🧟",
+      "category": "Хорроры",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.8,
+      "reviews": 30960,
+      "accent": [
+        "#ef4444",
+        "#f97316"
+      ],
+      "description": "«Resident Evil 2» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "resident-evil-2-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 1599,
+          "oldPrice": 1920,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "silent-hill-2",
+      "image": "/images/games/silent-hill-2.webp",
+      "title": "Silent Hill 2",
+      "currency": "Ключ активации",
+      "emoji": "🌫️",
+      "category": "Хорроры",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.9,
+      "reviews": 30640,
+      "accent": [
+        "#84cc16",
+        "#14b8a6"
+      ],
+      "description": "«Silent Hill 2» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "silent-hill-2-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 2999,
+          "oldPrice": 3600,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "dead-space",
+      "image": "/images/games/dead-space.webp",
+      "title": "Dead Space",
+      "currency": "Ключ активации",
+      "emoji": "👽",
+      "category": "Хорроры",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 5.0,
+      "reviews": 30320,
+      "accent": [
+        "#eab308",
+        "#f43f5e"
+      ],
+      "description": "«Dead Space» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "dead-space-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 2499,
+          "oldPrice": 3000,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "alan-wake-2",
+      "image": "/images/games/alan-wake-2.webp",
+      "title": "Alan Wake 2",
+      "currency": "Ключ активации",
+      "emoji": "🌲",
+      "category": "Хорроры",
+      "platform": "PC · Epic Games",
+      "delivery": "1–5 мин",
+      "rating": 4.5,
+      "reviews": 30000,
+      "accent": [
+        "#7c3aed",
+        "#22d3ee"
+      ],
+      "description": "«Alan Wake 2» — лицензионный ключ активации для PC · Epic Games. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "alan-wake-2-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 2999,
+          "oldPrice": 3600,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "control",
+      "image": "/images/games/control.webp",
+      "title": "Control",
+      "currency": "Ключ активации",
+      "emoji": "🌀",
+      "category": "Экшн",
+      "platform": "PC · Epic Games",
+      "delivery": "1–5 мин",
+      "rating": 4.6,
+      "reviews": 29680,
+      "accent": [
+        "#f59e0b",
+        "#ef4444"
+      ],
+      "description": "«Control» — лицензионный ключ активации для PC · Epic Games. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "control-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 1299,
+          "oldPrice": 1560,
+          "popular": true
+        }
+      ]
+    },
+    {
+      "id": "death-stranding",
+      "image": "/images/games/death-stranding.webp",
+      "title": "Death Stranding",
+      "currency": "Ключ активации",
+      "emoji": "📦",
+      "category": "Приключения",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.7,
+      "reviews": 29360,
+      "accent": [
+        "#10b981",
+        "#3b82f6"
+      ],
+      "description": "«Death Stranding» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "death-stranding-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 1999,
+          "oldPrice": 2400,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "metal-gear-solid-v",
+      "image": "/images/games/metal-gear-solid-v.webp",
+      "title": "Metal Gear Solid V: The Phantom Pain",
+      "currency": "Ключ активации",
+      "emoji": "🎖️",
+      "category": "Экшн",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.8,
+      "reviews": 29040,
+      "accent": [
+        "#ec4899",
+        "#8b5cf6"
+      ],
+      "description": "«Metal Gear Solid V: The Phantom Pain» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "metal-gear-solid-v-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 1299,
+          "oldPrice": 1560,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "hitman-world-of-assassination",
+      "image": "/images/games/hitman-world-of-assassination.webp",
+      "title": "Hitman World of Assassination",
+      "currency": "Ключ активации",
+      "emoji": "🕵️",
+      "category": "Экшн",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.9,
+      "reviews": 28720,
+      "accent": [
+        "#06b6d4",
+        "#6366f1"
+      ],
+      "description": "«Hitman World of Assassination» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "hitman-world-of-assassination-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 2499,
+          "oldPrice": 3000,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "assassins-creed-valhalla",
+      "image": "/images/games/assassins-creed-valhalla.webp",
+      "title": "Assassin's Creed Valhalla",
+      "currency": "Ключ активации",
+      "emoji": "🛡️",
+      "category": "RPG",
+      "platform": "PC · Ubisoft",
+      "delivery": "1–5 мин",
+      "rating": 5.0,
+      "reviews": 28400,
+      "accent": [
+        "#ef4444",
+        "#f97316"
+      ],
+      "description": "«Assassin's Creed Valhalla» — лицензионный ключ активации для PC · Ubisoft. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "assassins-creed-valhalla-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 2499,
+          "oldPrice": 3000,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "assassins-creed-mirage",
+      "image": "/images/games/assassins-creed-mirage.webp",
+      "title": "Assassin's Creed Mirage",
+      "currency": "Ключ активации",
+      "emoji": "🏺",
+      "category": "Экшн",
+      "platform": "PC · Ubisoft",
+      "delivery": "1–5 мин",
+      "rating": 4.5,
+      "reviews": 28080,
+      "accent": [
+        "#84cc16",
+        "#14b8a6"
+      ],
+      "description": "«Assassin's Creed Mirage» — лицензионный ключ активации для PC · Ubisoft. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "assassins-creed-mirage-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 2999,
+          "oldPrice": 3600,
+          "popular": true
+        }
+      ]
+    },
+    {
+      "id": "assassins-creed-shadows",
+      "image": "/images/games/assassins-creed-shadows.webp",
+      "title": "Assassin's Creed Shadows",
+      "currency": "Ключ активации",
+      "emoji": "🗾",
+      "category": "RPG",
+      "platform": "PC · Ubisoft",
+      "delivery": "1–5 мин",
+      "rating": 4.6,
+      "reviews": 27760,
+      "accent": [
+        "#eab308",
+        "#f43f5e"
+      ],
+      "description": "«Assassin's Creed Shadows» — лицензионный ключ активации для PC · Ubisoft. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "assassins-creed-shadows-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 4499,
+          "oldPrice": 5400,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "far-cry-6",
+      "image": "/images/games/far-cry-6.webp",
+      "title": "Far Cry 6",
+      "currency": "Ключ активации",
+      "emoji": "🏝️",
+      "category": "Шутеры",
+      "platform": "PC · Ubisoft",
+      "delivery": "1–5 мин",
+      "rating": 4.7,
+      "reviews": 27440,
+      "accent": [
+        "#7c3aed",
+        "#22d3ee"
+      ],
+      "description": "«Far Cry 6» — лицензионный ключ активации для PC · Ubisoft. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "far-cry-6-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 1999,
+          "oldPrice": 2400,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "watch-dogs-legion",
+      "image": "/images/games/watch-dogs-legion.webp",
+      "title": "Watch Dogs: Legion",
+      "currency": "Ключ активации",
+      "emoji": "💻",
+      "category": "Экшн",
+      "platform": "PC · Ubisoft",
+      "delivery": "1–5 мин",
+      "rating": 4.8,
+      "reviews": 27120,
+      "accent": [
+        "#f59e0b",
+        "#ef4444"
+      ],
+      "description": "«Watch Dogs: Legion» — лицензионный ключ активации для PC · Ubisoft. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "watch-dogs-legion-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 1499,
+          "oldPrice": 1800,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "the-division-2",
+      "image": "/images/games/the-division-2.webp",
+      "title": "Tom Clancy's The Division 2",
+      "currency": "Ключ активации",
+      "emoji": "🎯",
+      "category": "Шутеры",
+      "platform": "PC · Ubisoft",
+      "delivery": "1–5 мин",
+      "rating": 4.9,
+      "reviews": 26800,
+      "accent": [
+        "#10b981",
+        "#3b82f6"
+      ],
+      "description": "«Tom Clancy's The Division 2» — лицензионный ключ активации для PC · Ubisoft. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "the-division-2-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 999,
+          "oldPrice": 1200,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "ghost-recon-breakpoint",
+      "image": "/images/games/ghost-recon-breakpoint.webp",
+      "title": "Ghost Recon Breakpoint",
+      "currency": "Ключ активации",
+      "emoji": "🪖",
+      "category": "Шутеры",
+      "platform": "PC · Ubisoft",
+      "delivery": "1–5 мин",
+      "rating": 5.0,
+      "reviews": 26480,
+      "accent": [
+        "#ec4899",
+        "#8b5cf6"
+      ],
+      "description": "«Ghost Recon Breakpoint» — лицензионный ключ активации для PC · Ubisoft. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "ghost-recon-breakpoint-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 1299,
+          "oldPrice": 1560,
+          "popular": true
+        }
+      ]
+    },
+    {
+      "id": "for-honor",
+      "image": "/images/games/for-honor.webp",
+      "title": "For Honor",
+      "currency": "Ключ активации",
+      "emoji": "⚔️",
+      "category": "Экшн",
+      "platform": "PC · Ubisoft",
+      "delivery": "1–5 мин",
+      "rating": 4.5,
+      "reviews": 26160,
+      "accent": [
+        "#06b6d4",
+        "#6366f1"
+      ],
+      "description": "«For Honor» — лицензионный ключ активации для PC · Ubisoft. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "for-honor-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 899,
+          "oldPrice": 1080,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "god-of-war",
+      "image": "/images/games/god-of-war.webp",
+      "title": "God of War",
+      "currency": "Ключ активации",
+      "emoji": "🪓",
+      "category": "Экшн",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.6,
+      "reviews": 25840,
+      "accent": [
+        "#ef4444",
+        "#f97316"
+      ],
+      "description": "«God of War» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "god-of-war-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 2499,
+          "oldPrice": 3000,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "god-of-war-ragnarok",
+      "image": "/images/games/god-of-war-ragnarok.webp",
+      "title": "God of War Ragnarök",
+      "currency": "Ключ активации",
+      "emoji": "❄️",
+      "category": "Экшн",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.7,
+      "reviews": 25520,
+      "accent": [
+        "#84cc16",
+        "#14b8a6"
+      ],
+      "description": "«God of War Ragnarök» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "god-of-war-ragnarok-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 3999,
+          "oldPrice": 4800,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "horizon-zero-dawn",
+      "image": "/images/games/horizon-zero-dawn.webp",
+      "title": "Horizon Zero Dawn",
+      "currency": "Ключ активации",
+      "emoji": "🏹",
+      "category": "RPG",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.8,
+      "reviews": 25200,
+      "accent": [
+        "#eab308",
+        "#f43f5e"
+      ],
+      "description": "«Horizon Zero Dawn» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "horizon-zero-dawn-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 1999,
+          "oldPrice": 2400,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "horizon-forbidden-west",
+      "image": "/images/games/horizon-forbidden-west.webp",
+      "title": "Horizon Forbidden West",
+      "currency": "Ключ активации",
+      "emoji": "🌄",
+      "category": "RPG",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.9,
+      "reviews": 24880,
+      "accent": [
+        "#7c3aed",
+        "#22d3ee"
+      ],
+      "description": "«Horizon Forbidden West» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "horizon-forbidden-west-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 3999,
+          "oldPrice": 4800,
+          "popular": true
+        }
+      ]
+    },
+    {
+      "id": "spider-man-remastered",
+      "image": "/images/games/spider-man-remastered.webp",
+      "title": "Marvel's Spider-Man Remastered",
+      "currency": "Ключ активации",
+      "emoji": "🕷️",
+      "category": "Экшн",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 5.0,
+      "reviews": 24560,
+      "accent": [
+        "#f59e0b",
+        "#ef4444"
+      ],
+      "description": "«Marvel's Spider-Man Remastered» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "spider-man-remastered-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 2499,
+          "oldPrice": 3000,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "spider-man-miles-morales",
+      "image": "/images/games/spider-man-miles-morales.webp",
+      "title": "Spider-Man: Miles Morales",
+      "currency": "Ключ активации",
+      "emoji": "🕸️",
+      "category": "Экшн",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.5,
+      "reviews": 24240,
+      "accent": [
+        "#10b981",
+        "#3b82f6"
+      ],
+      "description": "«Spider-Man: Miles Morales» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "spider-man-miles-morales-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 1999,
+          "oldPrice": 2400,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "spider-man-2",
+      "image": "/images/games/spider-man-2.webp",
+      "title": "Marvel's Spider-Man 2",
+      "currency": "Ключ активации",
+      "emoji": "🕷️",
+      "category": "Экшн",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.6,
+      "reviews": 23920,
+      "accent": [
+        "#ec4899",
+        "#8b5cf6"
+      ],
+      "description": "«Marvel's Spider-Man 2» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "spider-man-2-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 3999,
+          "oldPrice": 4800,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "the-last-of-us-part-1",
+      "image": "/images/games/the-last-of-us-part-1.webp",
+      "title": "The Last of Us Part I",
+      "currency": "Ключ активации",
+      "emoji": "🍄",
+      "category": "Приключения",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.7,
+      "reviews": 23600,
+      "accent": [
+        "#06b6d4",
+        "#6366f1"
+      ],
+      "description": "«The Last of Us Part I» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "the-last-of-us-part-1-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 3499,
+          "oldPrice": 4200,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "the-last-of-us-part-2",
+      "image": "/images/games/the-last-of-us-part-2.webp",
+      "title": "The Last of Us Part II Remastered",
+      "currency": "Ключ активации",
+      "emoji": "🎸",
+      "category": "Приключения",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.8,
+      "reviews": 23280,
+      "accent": [
+        "#ef4444",
+        "#f97316"
+      ],
+      "description": "«The Last of Us Part II Remastered» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "the-last-of-us-part-2-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 3999,
+          "oldPrice": 4800,
+          "popular": true
+        }
+      ]
+    },
+    {
+      "id": "uncharted-legacy-of-thieves",
+      "image": "/images/games/uncharted-legacy-of-thieves.webp",
+      "title": "Uncharted: Legacy of Thieves",
+      "currency": "Ключ активации",
+      "emoji": "🗺️",
+      "category": "Приключения",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.9,
+      "reviews": 22960,
+      "accent": [
+        "#84cc16",
+        "#14b8a6"
+      ],
+      "description": "«Uncharted: Legacy of Thieves» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "uncharted-legacy-of-thieves-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 2499,
+          "oldPrice": 3000,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "ghost-of-tsushima",
+      "image": "/images/games/ghost-of-tsushima.webp",
+      "title": "Ghost of Tsushima",
+      "currency": "Ключ активации",
+      "emoji": "🌸",
+      "category": "Экшн",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 5.0,
+      "reviews": 22640,
+      "accent": [
+        "#eab308",
+        "#f43f5e"
+      ],
+      "description": "«Ghost of Tsushima» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "ghost-of-tsushima-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 3499,
+          "oldPrice": 4200,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "days-gone",
+      "image": "/images/games/days-gone.webp",
+      "title": "Days Gone",
+      "currency": "Ключ активации",
+      "emoji": "🏍️",
+      "category": "Экшн",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.5,
+      "reviews": 22320,
+      "accent": [
+        "#7c3aed",
+        "#22d3ee"
+      ],
+      "description": "«Days Gone» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "days-gone-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 1999,
+          "oldPrice": 2400,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "detroit-become-human",
+      "image": "/images/games/detroit-become-human.webp",
+      "title": "Detroit: Become Human",
+      "currency": "Ключ активации",
+      "emoji": "🤖",
+      "category": "Приключения",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.6,
+      "reviews": 22000,
+      "accent": [
+        "#f59e0b",
+        "#ef4444"
+      ],
+      "description": "«Detroit: Become Human» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "detroit-become-human-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 1499,
+          "oldPrice": 1800,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "deathloop",
+      "image": "/images/games/deathloop.webp",
+      "title": "Deathloop",
+      "currency": "Ключ активации",
+      "emoji": "🔫",
+      "category": "Шутеры",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.7,
+      "reviews": 21680,
+      "accent": [
+        "#10b981",
+        "#3b82f6"
+      ],
+      "description": "«Deathloop» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "deathloop-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 1999,
+          "oldPrice": 2400,
+          "popular": true
+        }
+      ]
+    },
+    {
+      "id": "dishonored-2",
+      "image": "/images/games/dishonored-2.webp",
+      "title": "Dishonored 2",
+      "currency": "Ключ активации",
+      "emoji": "🎭",
+      "category": "Экшн",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.8,
+      "reviews": 21360,
+      "accent": [
+        "#ec4899",
+        "#8b5cf6"
+      ],
+      "description": "«Dishonored 2» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "dishonored-2-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 999,
+          "oldPrice": 1200,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "prey",
+      "image": "/images/games/prey.webp",
+      "title": "Prey",
+      "currency": "Ключ активации",
+      "emoji": "👁️",
+      "category": "Шутеры",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.9,
+      "reviews": 21040,
+      "accent": [
+        "#06b6d4",
+        "#6366f1"
+      ],
+      "description": "«Prey» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "prey-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 999,
+          "oldPrice": 1200,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "doom-eternal",
+      "image": "/images/games/doom-eternal.webp",
+      "title": "DOOM Eternal",
+      "currency": "Ключ активации",
+      "emoji": "😈",
+      "category": "Шутеры",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 5.0,
+      "reviews": 20720,
+      "accent": [
+        "#ef4444",
+        "#f97316"
+      ],
+      "description": "«DOOM Eternal» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "doom-eternal-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 1299,
+          "oldPrice": 1560,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "halo-infinite",
+      "image": "/images/games/halo-infinite.webp",
+      "title": "Halo Infinite",
+      "currency": "Ключ активации",
+      "emoji": "🪖",
+      "category": "Шутеры",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.5,
+      "reviews": 20400,
+      "accent": [
+        "#84cc16",
+        "#14b8a6"
+      ],
+      "description": "«Halo Infinite» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "halo-infinite-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 1999,
+          "oldPrice": 2400,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "forza-horizon-5",
+      "image": "/images/games/forza-horizon-5.webp",
+      "title": "Forza Horizon 5",
+      "currency": "Ключ активации",
+      "emoji": "🏎️",
+      "category": "Гонки",
+      "platform": "PC · Microsoft Store",
+      "delivery": "1–5 мин",
+      "rating": 4.6,
+      "reviews": 20080,
+      "accent": [
+        "#eab308",
+        "#f43f5e"
+      ],
+      "description": "«Forza Horizon 5» — лицензионный ключ активации для PC · Microsoft Store. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "forza-horizon-5-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 2999,
+          "oldPrice": 3600,
+          "popular": true
+        }
+      ]
+    },
+    {
+      "id": "forza-motorsport",
+      "image": "/images/games/forza-motorsport.webp",
+      "title": "Forza Motorsport",
+      "currency": "Ключ активации",
+      "emoji": "🏁",
+      "category": "Гонки",
+      "platform": "PC · Microsoft Store",
+      "delivery": "1–5 мин",
+      "rating": 4.7,
+      "reviews": 19760,
+      "accent": [
+        "#7c3aed",
+        "#22d3ee"
+      ],
+      "description": "«Forza Motorsport» — лицензионный ключ активации для PC · Microsoft Store. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "forza-motorsport-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 2999,
+          "oldPrice": 3600,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "need-for-speed-unbound",
+      "image": "/images/games/need-for-speed-unbound.webp",
+      "title": "Need for Speed Unbound",
+      "currency": "Ключ активации",
+      "emoji": "🚙",
+      "category": "Гонки",
+      "platform": "PC · EA App",
+      "delivery": "1–5 мин",
+      "rating": 4.8,
+      "reviews": 19440,
+      "accent": [
+        "#f59e0b",
+        "#ef4444"
+      ],
+      "description": "«Need for Speed Unbound» — лицензионный ключ активации для PC · EA App. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "need-for-speed-unbound-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 2499,
+          "oldPrice": 3000,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "f1-24",
+      "image": "/images/games/f1-24.webp",
+      "title": "F1 24",
+      "currency": "Ключ активации",
+      "emoji": "🏎️",
+      "category": "Гонки",
+      "platform": "PC · EA App",
+      "delivery": "1–5 мин",
+      "rating": 4.9,
+      "reviews": 19120,
+      "accent": [
+        "#10b981",
+        "#3b82f6"
+      ],
+      "description": "«F1 24» — лицензионный ключ активации для PC · EA App. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "f1-24-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 2999,
+          "oldPrice": 3600,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "ea-sports-fc-24",
+      "image": "/images/games/ea-sports-fc-24.webp",
+      "title": "EA Sports FC 24",
+      "currency": "Ключ активации",
+      "emoji": "⚽",
+      "category": "Спорт",
+      "platform": "PC · EA App",
+      "delivery": "1–5 мин",
+      "rating": 5.0,
+      "reviews": 18800,
+      "accent": [
+        "#ec4899",
+        "#8b5cf6"
+      ],
+      "description": "«EA Sports FC 24» — лицензионный ключ активации для PC · EA App. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "ea-sports-fc-24-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 2999,
+          "oldPrice": 3600,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "nba-2k24",
+      "image": "/images/games/nba-2k24.webp",
+      "title": "NBA 2K24",
+      "currency": "Ключ активации",
+      "emoji": "🏀",
+      "category": "Спорт",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.5,
+      "reviews": 18480,
+      "accent": [
+        "#06b6d4",
+        "#6366f1"
+      ],
+      "description": "«NBA 2K24» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "nba-2k24-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 2999,
+          "oldPrice": 3600,
+          "popular": true
+        }
+      ]
+    },
+    {
+      "id": "wwe-2k24",
+      "image": "/images/games/wwe-2k24.webp",
+      "title": "WWE 2K24",
+      "currency": "Ключ активации",
+      "emoji": "🤼",
+      "category": "Спорт",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.6,
+      "reviews": 18160,
+      "accent": [
+        "#ef4444",
+        "#f97316"
+      ],
+      "description": "«WWE 2K24» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "wwe-2k24-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 2999,
+          "oldPrice": 3600,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "tekken-8",
+      "image": "/images/games/tekken-8.webp",
+      "title": "Tekken 8",
+      "currency": "Ключ активации",
+      "emoji": "🥊",
+      "category": "Экшн",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.7,
+      "reviews": 17840,
+      "accent": [
+        "#84cc16",
+        "#14b8a6"
+      ],
+      "description": "«Tekken 8» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "tekken-8-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 3499,
+          "oldPrice": 4200,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "street-fighter-6",
+      "image": "/images/games/street-fighter-6.webp",
+      "title": "Street Fighter 6",
+      "currency": "Ключ активации",
+      "emoji": "🥋",
+      "category": "Экшн",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.8,
+      "reviews": 17520,
+      "accent": [
+        "#eab308",
+        "#f43f5e"
+      ],
+      "description": "«Street Fighter 6» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "street-fighter-6-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 2999,
+          "oldPrice": 3600,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "terraria",
+      "image": "/images/games/terraria.webp",
+      "title": "Terraria",
+      "currency": "Ключ активации",
+      "emoji": "🌳",
+      "category": "Песочницы",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.9,
+      "reviews": 17200,
+      "accent": [
+        "#7c3aed",
+        "#22d3ee"
+      ],
+      "description": "«Terraria» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "terraria-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 599,
+          "oldPrice": 720,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "stardew-valley",
+      "image": "/images/games/stardew-valley.webp",
+      "title": "Stardew Valley",
+      "currency": "Ключ активации",
+      "emoji": "🚜",
+      "category": "Симуляторы",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 5.0,
+      "reviews": 16880,
+      "accent": [
+        "#f59e0b",
+        "#ef4444"
+      ],
+      "description": "«Stardew Valley» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "stardew-valley-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 699,
+          "oldPrice": 840,
+          "popular": true
+        }
+      ]
+    },
+    {
+      "id": "factorio",
+      "image": "/images/games/factorio.webp",
+      "title": "Factorio",
+      "currency": "Ключ активации",
+      "emoji": "⚙️",
+      "category": "Стратегии",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.5,
+      "reviews": 16560,
+      "accent": [
+        "#10b981",
+        "#3b82f6"
+      ],
+      "description": "«Factorio» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "factorio-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 1299,
+          "oldPrice": 1560,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "satisfactory",
+      "image": "/images/games/satisfactory.webp",
+      "title": "Satisfactory",
+      "currency": "Ключ активации",
+      "emoji": "🏭",
+      "category": "Симуляторы",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.6,
+      "reviews": 16240,
+      "accent": [
+        "#ec4899",
+        "#8b5cf6"
+      ],
+      "description": "«Satisfactory» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "satisfactory-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 1499,
+          "oldPrice": 1800,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "valheim",
+      "image": "/images/games/valheim.webp",
+      "title": "Valheim",
+      "currency": "Ключ активации",
+      "emoji": "🪓",
+      "category": "Выживание",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.7,
+      "reviews": 15920,
+      "accent": [
+        "#06b6d4",
+        "#6366f1"
+      ],
+      "description": "«Valheim» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "valheim-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 999,
+          "oldPrice": 1200,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "palworld",
+      "image": "/images/games/palworld.webp",
+      "title": "Palworld",
+      "currency": "Ключ активации",
+      "emoji": "🐾",
+      "category": "Выживание",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.8,
+      "reviews": 15600,
+      "accent": [
+        "#ef4444",
+        "#f97316"
+      ],
+      "description": "«Palworld» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "palworld-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 1499,
+          "oldPrice": 1800,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "enshrouded",
+      "image": "/images/games/enshrouded.webp",
+      "title": "Enshrouded",
+      "currency": "Ключ активации",
+      "emoji": "🏰",
+      "category": "Выживание",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.9,
+      "reviews": 15280,
+      "accent": [
+        "#84cc16",
+        "#14b8a6"
+      ],
+      "description": "«Enshrouded» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "enshrouded-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 1499,
+          "oldPrice": 1800,
+          "popular": true
+        }
+      ]
+    },
+    {
+      "id": "v-rising",
+      "image": "/images/games/v-rising.webp",
+      "title": "V Rising",
+      "currency": "Ключ активации",
+      "emoji": "🦇",
+      "category": "Выживание",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 5.0,
+      "reviews": 14960,
+      "accent": [
+        "#eab308",
+        "#f43f5e"
+      ],
+      "description": "«V Rising» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "v-rising-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 999,
+          "oldPrice": 1200,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "the-forest",
+      "image": "/images/games/the-forest.webp",
+      "title": "The Forest",
+      "currency": "Ключ активации",
+      "emoji": "🌲",
+      "category": "Выживание",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.5,
+      "reviews": 14640,
+      "accent": [
+        "#7c3aed",
+        "#22d3ee"
+      ],
+      "description": "«The Forest» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "the-forest-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 699,
+          "oldPrice": 840,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "sons-of-the-forest",
+      "image": "/images/games/sons-of-the-forest.webp",
+      "title": "Sons of the Forest",
+      "currency": "Ключ активации",
+      "emoji": "🪵",
+      "category": "Выживание",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.6,
+      "reviews": 14320,
+      "accent": [
+        "#f59e0b",
+        "#ef4444"
+      ],
+      "description": "«Sons of the Forest» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "sons-of-the-forest-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 1499,
+          "oldPrice": 1800,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "subnautica",
+      "image": "/images/games/subnautica.webp",
+      "title": "Subnautica",
+      "currency": "Ключ активации",
+      "emoji": "🌊",
+      "category": "Выживание",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.7,
+      "reviews": 14000,
+      "accent": [
+        "#10b981",
+        "#3b82f6"
+      ],
+      "description": "«Subnautica» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "subnautica-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 999,
+          "oldPrice": 1200,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "no-mans-sky",
+      "image": "/images/games/no-mans-sky.webp",
+      "title": "No Man's Sky",
+      "currency": "Ключ активации",
+      "emoji": "🪐",
+      "category": "Приключения",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.8,
+      "reviews": 13680,
+      "accent": [
+        "#ec4899",
+        "#8b5cf6"
+      ],
+      "description": "«No Man's Sky» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "no-mans-sky-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 1999,
+          "oldPrice": 2400,
+          "popular": true
+        }
+      ]
+    },
+    {
+      "id": "elite-dangerous",
+      "image": "/images/games/elite-dangerous.webp",
+      "title": "Elite Dangerous",
+      "currency": "Ключ активации",
+      "emoji": "🚀",
+      "category": "Симуляторы",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.9,
+      "reviews": 13360,
+      "accent": [
+        "#06b6d4",
+        "#6366f1"
+      ],
+      "description": "«Elite Dangerous» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "elite-dangerous-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 999,
+          "oldPrice": 1200,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "civilization-6",
+      "image": "/images/games/civilization-6.webp",
+      "title": "Sid Meier's Civilization VI",
+      "currency": "Ключ активации",
+      "emoji": "🏛️",
+      "category": "Стратегии",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 5.0,
+      "reviews": 13040,
+      "accent": [
+        "#ef4444",
+        "#f97316"
+      ],
+      "description": "«Sid Meier's Civilization VI» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "civilization-6-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 1999,
+          "oldPrice": 2400,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "total-war-warhammer-3",
+      "image": "/images/games/total-war-warhammer-3.webp",
+      "title": "Total War: Warhammer III",
+      "currency": "Ключ активации",
+      "emoji": "🛡️",
+      "category": "Стратегии",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.5,
+      "reviews": 12720,
+      "accent": [
+        "#84cc16",
+        "#14b8a6"
+      ],
+      "description": "«Total War: Warhammer III» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "total-war-warhammer-3-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 2499,
+          "oldPrice": 3000,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "crusader-kings-3",
+      "image": "/images/games/crusader-kings-3.webp",
+      "title": "Crusader Kings III",
+      "currency": "Ключ активации",
+      "emoji": "👑",
+      "category": "Стратегии",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.6,
+      "reviews": 12400,
+      "accent": [
+        "#eab308",
+        "#f43f5e"
+      ],
+      "description": "«Crusader Kings III» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "crusader-kings-3-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 1999,
+          "oldPrice": 2400,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "stellaris",
+      "image": "/images/games/stellaris.webp",
+      "title": "Stellaris",
+      "currency": "Ключ активации",
+      "emoji": "🌌",
+      "category": "Стратегии",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.7,
+      "reviews": 12080,
+      "accent": [
+        "#7c3aed",
+        "#22d3ee"
+      ],
+      "description": "«Stellaris» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "stellaris-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 1499,
+          "oldPrice": 1800,
+          "popular": true
+        }
+      ]
+    },
+    {
+      "id": "hearts-of-iron-4",
+      "image": "/images/games/hearts-of-iron-4.webp",
+      "title": "Hearts of Iron IV",
+      "currency": "Ключ активации",
+      "emoji": "🗺️",
+      "category": "Стратегии",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.8,
+      "reviews": 11760,
+      "accent": [
+        "#f59e0b",
+        "#ef4444"
+      ],
+      "description": "«Hearts of Iron IV» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "hearts-of-iron-4-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 1499,
+          "oldPrice": 1800,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "age-of-empires-4",
+      "image": "/images/games/age-of-empires-4.webp",
+      "title": "Age of Empires IV",
+      "currency": "Ключ активации",
+      "emoji": "🏰",
+      "category": "Стратегии",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.9,
+      "reviews": 11440,
+      "accent": [
+        "#10b981",
+        "#3b82f6"
+      ],
+      "description": "«Age of Empires IV» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "age-of-empires-4-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 1499,
+          "oldPrice": 1800,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "xcom-2",
+      "image": "/images/games/xcom-2.webp",
+      "title": "XCOM 2",
+      "currency": "Ключ активации",
+      "emoji": "👽",
+      "category": "Стратегии",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 5.0,
+      "reviews": 11120,
+      "accent": [
+        "#ec4899",
+        "#8b5cf6"
+      ],
+      "description": "«XCOM 2» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "xcom-2-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 899,
+          "oldPrice": 1080,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "frostpunk-2",
+      "image": "/images/games/frostpunk-2.webp",
+      "title": "Frostpunk 2",
+      "currency": "Ключ активации",
+      "emoji": "❄️",
+      "category": "Стратегии",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.5,
+      "reviews": 10800,
+      "accent": [
+        "#06b6d4",
+        "#6366f1"
+      ],
+      "description": "«Frostpunk 2» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "frostpunk-2-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 1999,
+          "oldPrice": 2400,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "cities-skylines-2",
+      "image": "/images/games/cities-skylines-2.webp",
+      "title": "Cities: Skylines II",
+      "currency": "Ключ активации",
+      "emoji": "🏙️",
+      "category": "Симуляторы",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.6,
+      "reviews": 10480,
+      "accent": [
+        "#ef4444",
+        "#f97316"
+      ],
+      "description": "«Cities: Skylines II» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "cities-skylines-2-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 2499,
+          "oldPrice": 3000,
+          "popular": true
+        }
+      ]
+    },
+    {
+      "id": "anno-1800",
+      "image": "/images/games/anno-1800.webp",
+      "title": "Anno 1800",
+      "currency": "Ключ активации",
+      "emoji": "⛵",
+      "category": "Стратегии",
+      "platform": "PC · Ubisoft",
+      "delivery": "1–5 мин",
+      "rating": 4.7,
+      "reviews": 10160,
+      "accent": [
+        "#84cc16",
+        "#14b8a6"
+      ],
+      "description": "«Anno 1800» — лицензионный ключ активации для PC · Ubisoft. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "anno-1800-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 1999,
+          "oldPrice": 2400,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "rimworld",
+      "image": "/images/games/rimworld.webp",
+      "title": "RimWorld",
+      "currency": "Ключ активации",
+      "emoji": "🪐",
+      "category": "Симуляторы",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.8,
+      "reviews": 9840,
+      "accent": [
+        "#eab308",
+        "#f43f5e"
+      ],
+      "description": "«RimWorld» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "rimworld-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 999,
+          "oldPrice": 1200,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "project-zomboid",
+      "image": "/images/games/project-zomboid.webp",
+      "title": "Project Zomboid",
+      "currency": "Ключ активации",
+      "emoji": "🧟",
+      "category": "Выживание",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.9,
+      "reviews": 9520,
+      "accent": [
+        "#7c3aed",
+        "#22d3ee"
+      ],
+      "description": "«Project Zomboid» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "project-zomboid-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 899,
+          "oldPrice": 1080,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "helldivers-2",
+      "image": "/images/games/helldivers-2.webp",
+      "title": "Helldivers 2",
+      "currency": "Ключ активации",
+      "emoji": "🪖",
+      "category": "Шутеры",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 5.0,
+      "reviews": 9200,
+      "accent": [
+        "#f59e0b",
+        "#ef4444"
+      ],
+      "description": "«Helldivers 2» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "helldivers-2-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 2499,
+          "oldPrice": 3000,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "space-marine-2",
+      "image": "/images/games/space-marine-2.webp",
+      "title": "Warhammer 40,000: Space Marine 2",
+      "currency": "Ключ активации",
+      "emoji": "🛡️",
+      "category": "Экшн",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.5,
+      "reviews": 8880,
+      "accent": [
+        "#10b981",
+        "#3b82f6"
+      ],
+      "description": "«Warhammer 40,000: Space Marine 2» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "space-marine-2-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 3499,
+          "oldPrice": 4200,
+          "popular": true
+        }
+      ]
+    },
+    {
+      "id": "dead-by-daylight",
+      "image": "/images/games/dead-by-daylight.webp",
+      "title": "Dead by Daylight",
+      "currency": "Ключ активации",
+      "emoji": "🪝",
+      "category": "Хорроры",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.6,
+      "reviews": 8560,
+      "accent": [
+        "#ec4899",
+        "#8b5cf6"
+      ],
+      "description": "«Dead by Daylight» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "dead-by-daylight-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 999,
+          "oldPrice": 1200,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "lethal-company",
+      "image": "/images/games/lethal-company.webp",
+      "title": "Lethal Company",
+      "currency": "Ключ активации",
+      "emoji": "🏮",
+      "category": "Хорроры",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.7,
+      "reviews": 8240,
+      "accent": [
+        "#06b6d4",
+        "#6366f1"
+      ],
+      "description": "«Lethal Company» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "lethal-company-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 699,
+          "oldPrice": 840,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "hollow-knight",
+      "image": "/images/games/hollow-knight.webp",
+      "title": "Hollow Knight",
+      "currency": "Ключ активации",
+      "emoji": "🐞",
+      "category": "Инди",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.8,
+      "reviews": 7920,
+      "accent": [
+        "#ef4444",
+        "#f97316"
+      ],
+      "description": "«Hollow Knight» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "hollow-knight-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 599,
+          "oldPrice": 720,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "hades-2",
+      "image": "/images/games/hades-2.webp",
+      "title": "Hades II",
+      "currency": "Ключ активации",
+      "emoji": "🔥",
+      "category": "Инди",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.9,
+      "reviews": 7600,
+      "accent": [
+        "#84cc16",
+        "#14b8a6"
+      ],
+      "description": "«Hades II» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "hades-2-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 1499,
+          "oldPrice": 1800,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "balatro",
+      "image": "/images/games/balatro.webp",
+      "title": "Balatro",
+      "currency": "Ключ активации",
+      "emoji": "🃏",
+      "category": "Инди",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 5.0,
+      "reviews": 7280,
+      "accent": [
+        "#eab308",
+        "#f43f5e"
+      ],
+      "description": "«Balatro» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "balatro-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 699,
+          "oldPrice": 840,
+          "popular": true
+        }
+      ]
+    },
+    {
+      "id": "disco-elysium",
+      "image": "/images/games/disco-elysium.webp",
+      "title": "Disco Elysium",
+      "currency": "Ключ активации",
+      "emoji": "🕵️",
+      "category": "RPG",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.5,
+      "reviews": 6960,
+      "accent": [
+        "#7c3aed",
+        "#22d3ee"
+      ],
+      "description": "«Disco Elysium» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "disco-elysium-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 1299,
+          "oldPrice": 1560,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "outer-wilds",
+      "image": "/images/games/outer-wilds.webp",
+      "title": "Outer Wilds",
+      "currency": "Ключ активации",
+      "emoji": "🪐",
+      "category": "Приключения",
+      "platform": "PC · Steam",
+      "delivery": "1–5 мин",
+      "rating": 4.6,
+      "reviews": 6640,
+      "accent": [
+        "#f59e0b",
+        "#ef4444"
+      ],
+      "description": "«Outer Wilds» — лицензионный ключ активации для PC · Steam. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "outer-wilds-key",
+          "type": "key",
+          "label": "Ключ активации",
+          "price": 1299,
+          "oldPrice": 1560,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "zelda-tears-of-the-kingdom",
+      "image": "/images/games/zelda-tears-of-the-kingdom.webp",
+      "title": "The Legend of Zelda: Tears of the Kingdom",
+      "currency": "Ключ активации",
+      "emoji": "🗡️",
+      "category": "Приключения",
+      "platform": "Nintendo Switch",
+      "delivery": "1–5 мин",
+      "rating": 4.7,
+      "reviews": 6320,
+      "accent": [
+        "#10b981",
+        "#3b82f6"
+      ],
+      "description": "«The Legend of Zelda: Tears of the Kingdom» — цифровой код активации для Nintendo Switch. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "zelda-tears-of-the-kingdom-key",
+          "type": "key",
+          "label": "Код активации eShop",
+          "price": 4499,
+          "oldPrice": 5400,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "id": "super-mario-odyssey",
+      "image": "/images/games/super-mario-odyssey.webp",
+      "title": "Super Mario Odyssey",
+      "currency": "Ключ активации",
+      "emoji": "🍄",
+      "category": "Приключения",
+      "platform": "Nintendo Switch",
+      "delivery": "1–5 мин",
+      "rating": 4.8,
+      "reviews": 6000,
+      "accent": [
+        "#ec4899",
+        "#8b5cf6"
+      ],
+      "description": "«Super Mario Odyssey» — цифровой код активации для Nintendo Switch. Ключ приходит в личный кабинет сразу после оплаты и активируется на вашем аккаунте без смены региона.",
+      "features": [
+        "Лицензионный ключ",
+        "Моментальная выдача",
+        "Активация без смены региона"
+      ],
+      "products": [
+        {
+          "id": "super-mario-odyssey-key",
+          "type": "key",
+          "label": "Код активации eShop",
+          "price": 3999,
+          "oldPrice": 4800,
+          "popular": false
+        }
+      ]
     }
   ],
   "returnReasons": [

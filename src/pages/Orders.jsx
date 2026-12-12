@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import Icon from '../components/Icon.jsx'
+import LiveStatus from '../components/LiveStatus.jsx'
 import OrderDetailsModal from '../components/OrderDetailsModal.jsx'
 import PaymentMethods from '../components/PaymentMethods.jsx'
 import { productTypes } from '../data/games.js'
@@ -20,7 +21,8 @@ const productTypeBadges = Object.fromEntries(
 )
 
 export default function Orders() {
-  const { orders, user, reorder, refreshOrder, requestReturn, pushToast } = useStore()
+  const { orders, user, reorder, refreshOrder, requestReturn, pushToast, ordersSyncedAt } =
+    useStore()
   const location = useLocation()
   const highlightedId = location.state?.orderId
   const highlightedOrder = orders.find((order) => order.id === highlightedId)
@@ -163,6 +165,15 @@ export default function Orders() {
               >
                 <Icon name="bell" size={15} /> Включить
               </button>
+            </div>
+          )}
+
+          {orders.length > 0 && (
+            <div className="live-row">
+              <LiveStatus
+                syncedAt={ordersSyncedAt}
+                label="Статусы заказов и возвратов обновляются автоматически"
+              />
             </div>
           )}
 

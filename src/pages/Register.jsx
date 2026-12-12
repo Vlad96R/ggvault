@@ -158,7 +158,7 @@ export default function Register() {
                   }}
                 />
                 <span>
-                  Я согласен с <a href="#rules">правилами сервиса</a> и обработкой персональных
+                  Я согласен с <Link to="/faq#rules">правилами сервиса</Link> и обработкой персональных
                   данных.
                 </span>
               </label>

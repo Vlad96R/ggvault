@@ -29,6 +29,13 @@ export const productTypes = [
     icon: 'fire',
     hint: 'Буст уровней и рангов',
   },
+  {
+    id: 'key',
+    label: 'Ключи активации',
+    short: 'Ключи',
+    icon: 'key',
+    hint: 'Лицензионные ключи для Steam, Epic и консолей',
+  },
 ]
 
 export const categories = [
@@ -41,6 +48,15 @@ export const categories = [
   'Песочницы',
   'Стратегии',
   'Платформы',
+  'RPG',
+  'Экшн',
+  'Приключения',
+  'Хорроры',
+  'Выживание',
+  'Гонки',
+  'Спорт',
+  'Симуляторы',
+  'Инди',
 ]
 
 export const games = catalog.games.map((game) => ({

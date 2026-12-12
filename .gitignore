@@ -33,5 +33,13 @@ server/*.db
 server/*.db-shm
 server/*.db-wal
 
+# Playwright artifacts
+test-results/
+playwright-report/
+blob-report/
+
 # ZCode workspace
 .zcode/
+
+# Local demo credentials
+CREDENTIALS.md

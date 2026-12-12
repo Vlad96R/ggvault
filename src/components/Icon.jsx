@@ -131,6 +131,14 @@ const paths = {
       <path d="M8.5 10V8a3.5 3.5 0 0 1 7 0v2" />
     </>
   ),
+  key: (
+    <>
+      <circle cx="8" cy="12" r="4" />
+      <path d="M12 12h9" />
+      <path d="M18 12v3" />
+      <path d="M21 12v2" />
+    </>
+  ),
   sparkles: (
     <>
       <path d="m12 3 1.4 4.1L17.5 8.5l-4.1 1.4L12 14l-1.4-4.1L6.5 8.5l4.1-1.4L12 3Z" />

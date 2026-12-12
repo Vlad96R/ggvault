@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import Icon from './Icon.jsx'
 import { productTypes } from '../data/games.js'
 import { actionLabels, orderStatuses } from '../data/orderStatuses.js'
-import { formatDate, formatPrice, formatTime, itemName } from '../utils/format.js'
+import { formatDate, formatPrice, itemName } from '../utils/format.js'
 
 const productTypeBadges = Object.fromEntries(
   productTypes.map((type) => [type.id, { label: type.short, title: type.label }]),

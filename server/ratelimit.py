@@ -4,7 +4,8 @@
 
 - RateLimitMiddleware — счётчик запросов на IP с окном фиксированной длины:
   жёсткий лимит на /api/login и /api/register (подбор пароля нагружает CPU
-  через PBKDF2) и общий потолок на остальные /api*;
+  через PBKDF2), отдельный лимит на /api/chat/ask (запросы к нейросети
+  стоят токенов) и общий потолок на остальные /api*;
 - BodySizeLimitMiddleware — ответ 413, если Content-Length больше лимита:
   без него uvicorn прочитает в память тело любого размера.
 
@@ -15,14 +16,23 @@ NAT делят общий лимит, а chunked-запросы без Content-L
 тела — за reverse-proxy добавляется client_max_body_size.
 """
 import math
+import os
 import time
 
 from starlette.responses import JSONResponse
 
 # Политика: [лимит запросов, длина окна в секундах]
 AUTH_LIMIT = (5, 60)  # подбор пароля: каждая попытка гоняет PBKDF2 на CPU
-API_LIMIT = (60, 60)  # обычной работе фронта хватает с запасом
+# Фронт опрашивает заказы и чат каждые 5 секунд (~27 запросов в минуту на
+# вкладку), а тестируют обычно в 2–3 вкладках с одного IP: при старом лимите
+# 60/мин браузер начинал получать 429 и обновление молча останавливалось
+API_LIMIT = (240, 60)
+# Запрос к нейросети тратит токены провайдера и ждёт внешний API, поэтому
+# лимит на него строже общего. Вопросы в чате пишут вручную, 10 в минуту
+# одному IP хватает с запасом.
+AI_LIMIT = (10, 60)
 AUTH_PATHS = {"/api/login", "/api/register"}
+AI_PATHS = {"/api/chat/ask"}
 MAX_TRACKED_IPS = 4096  # чтобы флук новых IP не раздувал память
 
 
@@ -70,6 +80,11 @@ class RateLimitMiddleware:
                 del self._buckets[key]
 
     async def __call__(self, scope, receive, send):
+        # В тестах лимиты отключаются: набор делает много входов подряд,
+        # а проверка самих лимитов вынесена в отдельный unit-тест.
+        if os.environ.get("GGVAULT_DISABLE_RATELIMIT") == "1":
+            await self.app(scope, receive, send)
+            return
         if (
             scope["type"] != "http"
             or scope["method"] == "OPTIONS"  # CORS-preflight не считаем
@@ -79,9 +94,14 @@ class RateLimitMiddleware:
             return
         client = scope.get("client")
         ip = client[0] if client else "-"
-        is_auth = scope["path"] in AUTH_PATHS
-        limit, window = AUTH_LIMIT if is_auth else API_LIMIT
-        count, reset_in = self._register(f"{ip}|{'auth' if is_auth else 'api'}", limit, window)
+        path = scope["path"]
+        if path in AUTH_PATHS:
+            policy, limit, window = "auth", *AUTH_LIMIT
+        elif path in AI_PATHS:
+            policy, limit, window = "ai", *AI_LIMIT
+        else:
+            policy, limit, window = "api", *API_LIMIT
+        count, reset_in = self._register(f"{ip}|{policy}", limit, window)
         if count > limit:
             response = _error_response(
                 429,

@@ -67,7 +67,7 @@ export default function CartDrawer() {
               <Icon name="cart" size={30} />
             </span>
             <h3>Корзина пока пуста</h3>
-            <p>Выберите игру и пакет валюты — доставка займёт пару минут.</p>
+            <p>Выберите игру и товар — доставка займёт пару минут.</p>
             <Link to="/catalog" className="btn btn-primary" onClick={closeCart}>
               Перейти в каталог <Icon name="arrowRight" size={16} />
             </Link>
