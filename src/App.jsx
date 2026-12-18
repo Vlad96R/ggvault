@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import CartDrawer from './components/CartDrawer.jsx'
+import ChatAlerts from './components/ChatAlerts.jsx'
 import Footer from './components/Footer.jsx'
 import Header from './components/Header.jsx'
 import ScrollToTop from './components/ScrollToTop.jsx'
@@ -17,12 +18,14 @@ import Home from './pages/Home.jsx'
 import Login from './pages/Login.jsx'
 import NotFound from './pages/NotFound.jsx'
 import Orders from './pages/Orders.jsx'
+import Finder from './pages/Finder.jsx'
 import Register from './pages/Register.jsx'
 import { useStore } from './store/context.js'
 
 const pageTitles = {
   '/': 'GGVAULT — игровая валюта с моментальной доставкой',
   '/catalog': 'Каталог игровых товаров — GGVAULT',
+  '/finder': 'Подбор игры для тебя — GGVAULT',
   '/checkout': 'Оформление заказа — GGVAULT',
   '/orders': 'Мои заказы — GGVAULT',
   '/admin': 'Центр заказов — GGVAULT',
@@ -58,7 +61,10 @@ function StaffOnly({ children }) {
 
 export default function App() {
   const { pathname } = useLocation()
-  const { games } = useStore()
+  const { games, user } = useStore()
+  // Чат поддержки — клиентский виджет. У сотрудников вместо него панель
+  // «Обращения из чата» в центре заказов, поэтому лаунчер им не показываем
+  const showSupportChat = !isStaffRole(user?.role)
 
   useEffect(() => {
     const game = pathname.startsWith('/game/')
@@ -77,6 +83,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/catalog" element={<Catalog />} />
+          <Route path="/finder" element={<Finder />} />
           <Route path="/game/:id" element={<GamePage />} />
           <Route
             path="/checkout"
@@ -104,7 +111,9 @@ export default function App() {
       </main>
       <Footer />
       <CartDrawer />
-      <SupportChat />
+      {showSupportChat && <SupportChat />}
+      {/* Окно уведомлений о новых сообщениях в чате — только для смены */}
+      {isStaffRole(user?.role) && <ChatAlerts />}
       <Toasts />
     </>
   )

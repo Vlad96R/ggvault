@@ -7,6 +7,10 @@ export const staffRoles = {
 
 export const isStaffRole = (role) => role === 'admin' || role === 'operator' || role === 'booster'
 
+// Чат поддержки разбирают операторы и администратор — исполнители к заказам
+// на прокачку, обращения клиентов им не приходят
+export const isSupportRole = (role) => role === 'admin' || role === 'operator'
+
 export const initialsOf = (name) =>
   name
     .split(' ')

@@ -50,5 +50,7 @@ export const actionLabels = {
   return_requested: 'Клиент запросил возврат',
   return_approved: 'Возврат подтверждён',
   return_rejected: 'Возврат отклонён',
+  keys_issued: 'Ключи выданы автоматически',
+  keys_sent: 'Ключи отправлены на почту',
   update: 'Статус обновлён',
 }

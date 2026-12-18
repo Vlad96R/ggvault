@@ -38,7 +38,12 @@ export default function GameCard({ game, type }) {
             {game.emoji}
           </span>
         )}
-        <span className="game-tag">{game.category}</span>
+        {game.releaseStatus === 'preorder' && (
+          <span className="game-tag preorder-tag">
+            <Icon name="gift" size={12} /> Предзаказ
+          </span>
+        )}
+        <span className="game-tag">{game.genres?.[0] ?? game.category}</span>
         <span className="game-delivery">
           <Icon name="bolt" size={12} /> {game.delivery}
         </span>

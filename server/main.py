@@ -4,18 +4,27 @@
 Документация: http://127.0.0.1:8000/docs
 """
 import base64
+import io
 import json
 import math
-import re
+import os
 import random
+import re
+import secrets
 from contextlib import asynccontextmanager
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Annotated, Any
+from urllib import error as urllib_error
+from urllib import request as urllib_request
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+import pyotp
+import qrcode
+import qrcode.image.svg
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, EmailStr, Field, model_validator
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as DBSession
 
 from .catalog import (
@@ -28,9 +37,35 @@ from .catalog import (
     remove_promo,
 )
 from .database import Base, SessionLocal, engine, get_db
-from .models import Game, Order, OrderItem, PaymentMethod, Product, Session, User, utcnow
+from .mail import send_email
+from .models import (
+    AiConnection,
+    BackupCode,
+    CaptchaChallenge,
+    ChatRequest,
+    EmailCode,
+    Game,
+    KeyStock,
+    LoginChallenge,
+    Order,
+    OrderItem,
+    OrderKey,
+    PaymentMethod,
+    Product,
+    Review,
+    Session,
+    SiteSetting,
+    User,
+    utcnow,
+)
 from .ratelimit import BodySizeLimitMiddleware, RateLimitMiddleware
-from .security import create_token, hash_password, verify_password
+from .security import (
+    create_token,
+    hash_code,
+    hash_password,
+    verify_code,
+    verify_password,
+)
 
 
 @asynccontextmanager
@@ -61,13 +96,25 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
+@app.get("/health", tags=["service"])
+def health() -> dict[str, str]:
+    """Проверка доступности для хостинга и систем мониторинга."""
+    return {"status": "ok"}
+
+
 STAFF_ROLES = ("operator", "admin")
 ALL_STAFF_ROLES = STAFF_ROLES + ("booster",)
 ORDER_STATUSES = ("processing", "working", "delivered", "cancelled", "return_requested", "returned")
-# Статусы, из которых заказ уже нельзя двигать дальше
-FINAL_STATUSES = ("cancelled", "returned")
+# Отменённый и возвращённый заказ считаются финальными: вернуть их в работу
+# может только администратор.
+FINAL_ORDER_STATUSES = ("cancelled", "returned")
 RETURN_COMMENT_MIN = 5
 RETURN_COMMENT_MAX = 500
+# Сообщение чата: столько же, сколько maxLength у поля ввода на фронте
+CHAT_TEXT_MAX = 1000
+REVIEW_TEXT_MIN = 5
+REVIEW_TEXT_MAX = 600
 # Скриншоты выполнения: заказ на прокачку нельзя завершить без доказательств.
 # Лимиты согласованы с глобальным телом запроса 1 МБ (см. ratelimit.py):
 # 3 × 180 КБ данных ≈ 720 КБ в base64 — помещается с запасом.
@@ -76,6 +123,20 @@ SCREENSHOT_MAX_BYTES = 180_000  # размер одного файла посл�
 SCREENSHOT_TYPES_RE = re.compile(r"^data:image/(?:png|jpeg|webp);base64$")
 BOOSTER_EMAIL = "booster@ggvault.ru"
 EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
+# Свой системный промпт нейросети задаёт администратор в карточке подключения
+AI_PROMPT_MAX = 4000
+
+# ---------- Подтверждение e-mail, 2FA и капча ----------
+
+EMAIL_CODE_TTL = 15 * 60  # срок жизни кода из письма, секунд
+EMAIL_CODE_MAX_ATTEMPTS = 5  # попыток на один код
+EMAIL_CODE_RESEND_AFTER = 60  # повторная отправка не чаще, секунд
+CAPTCHA_TTL = 10 * 60  # срок жизни капчи, секунд
+LOGIN_CHALLENGE_TTL = 5 * 60  # пауза между паролем и вторым фактором
+LOGIN_CHALLENGE_MAX_ATTEMPTS = 5  # попыток ввести код 2FA на один challenge
+BACKUP_CODES_COUNT = 8  # резервных кодов выдаётся при включении 2FA
+CAPTCHA_NUMBERS_MIN, CAPTCHA_NUMBERS_MAX = 3, 12
+SMTP_CONFIGURED = bool((os.environ.get("GGVAULT_SMTP_HOST") or "").strip())
 
 # Сидированные аккаунты сотрудников: [name, email, password, role, title, color]
 STAFF_SEED = [
@@ -92,10 +153,46 @@ class RegisterInput(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
+    # Капча обязательна (в проде): id из GET /api/captcha и ответ на вопрос.
+    # Опциональные только для тестовых флагов окружения
+    captchaId: str | None = Field(default=None, min_length=8, max_length=64)
+    captchaAnswer: str | None = Field(default=None, min_length=1, max_length=8)
+
+
+class StaffCreateInput(BaseModel):
+    """Новый сотрудник: создаёт только администратор из центра заказов."""
+
+    name: str = Field(min_length=1, max_length=120)
+    email: EmailStr
+    password: str = Field(min_length=8, max_length=128)
+    role: str = Field(pattern="^(operator|admin|booster)$")
+    title: str = Field(default="", max_length=120)
+    # Цвет аватара в списке команды; пусто — используется фиолетовый по умолчанию
+    color: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
 
 
 class LoginInput(BaseModel):
     email: EmailStr
+    password: str = Field(min_length=1, max_length=128)
+    captchaId: str | None = Field(default=None, min_length=8, max_length=64)
+    captchaAnswer: str | None = Field(default=None, min_length=1, max_length=8)
+
+
+class VerifyEmailInput(BaseModel):
+    code: str = Field(pattern=r"^\d{6}$")
+
+
+class Login2FAInput(BaseModel):
+    challenge: str = Field(min_length=16, max_length=128)
+    # Код из приложения-аутентификатора (6 цифр) или резервный (XXXX-XXXX)
+    code: str = Field(min_length=6, max_length=16)
+
+
+class TwoFASetupInput(BaseModel):
+    code: str = Field(pattern=r"^\d{6}$")
+
+
+class TwoFADisableInput(BaseModel):
     password: str = Field(min_length=1, max_length=128)
 
 
@@ -133,6 +230,13 @@ class OrderReturnInput(BaseModel):
     comment: str = Field(default="", max_length=RETURN_COMMENT_MAX)
 
 
+class KeyStockInput(BaseModel):
+    """Ключи, которые исполнитель загружает для игры: по одному в строке."""
+
+    gameId: str = Field(min_length=1, max_length=60)
+    codes: str = Field(min_length=1, max_length=50_000)
+
+
 class PaymentMethodInput(BaseModel):
     type: str = Field(pattern="^(card|crypto)$")
     cardNumber: str | None = None
@@ -140,6 +244,51 @@ class PaymentMethodInput(BaseModel):
     holder: str | None = Field(default=None, max_length=120)
     wallet: str | None = Field(default=None, max_length=255)
     network: str | None = None
+
+
+class ChatRequestInput(BaseModel):
+    """Вопрос из чата, на который скрипт не смог ответить сам."""
+
+    text: str = Field(min_length=3, max_length=CHAT_TEXT_MAX)
+    # Гость опознаётся по id из localStorage — иначе ответ некому вернуть
+    guestId: str | None = Field(default=None, max_length=64)
+    orderCode: str | None = Field(default=None, max_length=20)
+    name: str | None = Field(default=None, max_length=120)
+    email: str | None = Field(default=None, max_length=180)
+
+
+class ChatReplyInput(BaseModel):
+    reply: str = Field(default="", max_length=CHAT_TEXT_MAX)
+    # new — вернуть обращение в очередь неотвеченных
+    status: str = Field(default="answered", pattern="^(answered|new)$")
+
+
+class ChatAskMessage(BaseModel):
+    """Предыдущая реплика диалога для контекста нейросети."""
+
+    role: str = Field(pattern="^(user|assistant)$")
+    content: str = Field(min_length=1, max_length=CHAT_TEXT_MAX)
+
+
+class ChatAskInput(BaseModel):
+    """Вопрос клиента, который передаётся активной нейросети."""
+
+    text: str = Field(min_length=3, max_length=CHAT_TEXT_MAX)
+    orderCode: str | None = Field(default=None, max_length=20)
+    history: list[ChatAskMessage] = Field(default_factory=list, max_length=10)
+
+
+class ReviewInput(BaseModel):
+    rating: int = Field(ge=1, le=5)
+    text: str = Field(min_length=REVIEW_TEXT_MIN, max_length=REVIEW_TEXT_MAX)
+
+    @model_validator(mode="after")
+    def check_text(self) -> "ReviewInput":
+        # Пробелы в начале и конце не считаются текстом отзыва
+        self.text = self.text.strip()
+        if len(self.text) < REVIEW_TEXT_MIN:
+            raise ValueError(f"Напишите отзыв — минимум {REVIEW_TEXT_MIN} символов")
+        return self
 
 
 # ---------- Каталог в БД: хелперы ----------
@@ -205,6 +354,10 @@ def game_to_dict(game: Game) -> dict[str, Any]:
         "currency": game.currency,
         "emoji": game.emoji,
         "category": game.category,
+        "genres": game.genres,
+        "createdAt": game.created_at.isoformat() if game.created_at else None,
+        "releaseYear": game.release_year,
+        "releaseStatus": game.release_status or "released",
         "platform": game.platform,
         "delivery": game.delivery,
         "rating": game.rating,
@@ -232,7 +385,7 @@ PROMO_TOTAL_MAX = PRICE_MAX
 
 
 class ProductInput(BaseModel):
-    type: str = Field(pattern="^(currency|subscription|skin|boost)$")
+    type: str = Field(pattern="^(currency|subscription|skin|boost|key)$")
     amount: int | None = Field(default=None, ge=1, le=AMOUNT_MAX)
     label: str | None = Field(default=None, max_length=120)
     price: int = Field(ge=1, le=PRICE_MAX)
@@ -251,11 +404,67 @@ class ProductInput(BaseModel):
         return self
 
 
+class CountdownInput(BaseModel):
+    """Настройка баннера отсчёта: игра и дата релиза (ISO, UTC)."""
+
+    gameId: str = Field(min_length=1, max_length=60)
+    releaseAt: str = Field(min_length=1, max_length=40)
+
+    @model_validator(mode="after")
+    def check_release(self) -> "CountdownInput":
+        try:
+            parsed = datetime.fromisoformat(self.releaseAt.replace("Z", "+00:00"))
+        except ValueError as exc:
+            raise ValueError("Некорректная дата релиза") from exc
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+        self.releaseAt = parsed.astimezone(timezone.utc).isoformat()
+        return self
+
+
+COUNTDOWN_GAME_KEY = "countdown_game_id"
+COUNTDOWN_DATE_KEY = "countdown_release_at"
+
+
+def get_setting(db: DBSession, key: str) -> str | None:
+    value = db.get(SiteSetting, key)
+    return value.value if value else None
+
+
+def set_setting(db: DBSession, key: str, value: str | None) -> None:
+    row = db.get(SiteSetting, key)
+    if value is None or value == "":
+        if row is not None:
+            db.delete(row)
+    elif row is None:
+        db.add(SiteSetting(key=key, value=value))
+    else:
+        row.value = value
+
+
+def countdown_payload(db: DBSession) -> dict[str, Any]:
+    """Публичные данные баннера: выбранная игра и дата релиза."""
+    game_id = get_setting(db, COUNTDOWN_GAME_KEY)
+    release_at = get_setting(db, COUNTDOWN_DATE_KEY)
+    if not game_id or not release_at:
+        return {"game": None, "releaseAt": None}
+    game = db.get(Game, game_id)
+    if game is None:
+        return {"game": None, "releaseAt": None}
+    return {"game": game_to_dict(game), "releaseAt": release_at}
+
+
 class GameCreateInput(BaseModel):
     title: str = Field(min_length=1, max_length=60)
     emoji: str = Field(default="🎮", max_length=8)
     currency: str = Field(min_length=1, max_length=30)
     category: str = Field(min_length=1, max_length=40)
+    genres: list[Annotated[str, Field(min_length=1, max_length=40)]] = Field(
+        default_factory=list, max_length=8
+    )
+    releaseYear: int | None = Field(default=None, ge=1970, le=2100)
+    # released — игра уже вышла, preorder — предзаказ (ещё не вышла)
+    releaseStatus: str = Field(default="released", pattern="^(released|preorder)$")
     platform: str = Field(default="", max_length=80)
     delivery: str = Field(default="1–3 мин", max_length=40)
     description: str = Field(default="", max_length=500)
@@ -281,7 +490,50 @@ class PromoInput(BaseModel):
     expiresAt: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
 
 
+class GameRecommendInput(BaseModel):
+    """Запрос на подбор игр: свободное описание, бюджет и история диалога."""
+
+    text: str = Field(min_length=3, max_length=CHAT_TEXT_MAX)
+    # Бюджет в рублях: если указан, нейросеть не предлагает игры дороже
+    budget: int | None = Field(default=None, ge=0, le=PROMO_TOTAL_MAX)
+    history: list[ChatAskMessage] = Field(default_factory=list, max_length=10)
+
+
+class AiConnectionInput(BaseModel):
+    """Подключение к нейросети: ключ API, базовый адрес, id модели и промпт."""
+
+    name: str = Field(default="", max_length=80)
+    apiKey: str = Field(min_length=1, max_length=512)
+    # Базовый адрес вида https://api.openai.com/v1 (без пробелов)
+    baseUrl: str = Field(min_length=8, max_length=255, pattern=r"^https?://\S+$")
+    modelId: str = Field(min_length=1, max_length=120, pattern=r"^\S+$")
+    # Системная инструкция: роль, тон и правила ответов модели.
+    # Пусто — сервер использует стандартный промпт поддержки.
+    prompt: str = Field(default="", max_length=AI_PROMPT_MAX)
+    isActive: bool = False
+
+
+class AiConnectionUpdateInput(BaseModel):
+    """Изменение подключения: выбор активной нейросети и/или её промпта."""
+
+    isActive: bool | None = None
+    prompt: str | None = Field(default=None, max_length=AI_PROMPT_MAX)
+
+
 # ---------- Вспомогательное ----------
+
+def loyalty_percent_for(order_count: int) -> int:
+    """Процент начисления баллов: растёт с числом завершённых покупок (1–5%)."""
+    if order_count >= 15:
+        return 5
+    if order_count >= 8:
+        return 4
+    if order_count >= 4:
+        return 3
+    if order_count >= 2:
+        return 2
+    return 1
+
 
 def user_to_dict(user: User) -> dict:
     return {
@@ -291,7 +543,178 @@ def user_to_dict(user: User) -> dict:
         "role": user.role,
         "title": user.title,
         "color": user.color,
+        "loyaltyPoints": user.loyalty_points or 0,
+        "emailVerified": bool(user.email_verified),
+        "totpEnabled": bool(user.totp_enabled),
     }
+
+
+# ---------- Капча, коды подтверждения и второй фактор ----------
+
+def issue_captcha(db: DBSession) -> dict[str, str]:
+    """Математическая капча: вопрос клиенту, ответ — хешем в таблице."""
+    a = random.randint(CAPTCHA_NUMBERS_MIN, CAPTCHA_NUMBERS_MAX)
+    b = random.randint(CAPTCHA_NUMBERS_MIN, CAPTCHA_NUMBERS_MAX)
+    if random.random() < 0.5:
+        question = f"Сколько будет {a} + {b}?"
+        answer = str(a + b)
+    else:
+        if b > a:
+            a, b = b, a
+        question = f"Сколько будет {a} − {b}?"
+        answer = str(a - b)
+    challenge = CaptchaChallenge(
+        id=secrets.token_hex(16),
+        code_hash=hash_code(answer),
+        expires_at=utcnow() + timedelta(seconds=CAPTCHA_TTL),
+    )
+    db.add(challenge)
+    db.commit()
+    return {"captchaId": challenge.id, "question": question}
+
+
+def _test_flag(name: str) -> bool:
+    """Тестовые флаги окружения: как GGVAULT_DISABLE_RATELIMIT из ratelimit.py."""
+    return os.environ.get(name, "").strip() == "1"
+
+
+def db_aware(value: datetime) -> datetime:
+    """SQLite отдаёт naive-дату — добавляем UTC, чтобы сравнивать с utcnow()."""
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value
+
+
+def check_captcha(db: DBSession, captcha_id: str | None, answer: str | None) -> None:
+    """Капча обязательна: неверный, просроченный или использованный ответ — ошибка."""
+    if _test_flag("GGVAULT_DISABLE_CAPTCHA"):
+        return
+    challenge = db.get(CaptchaChallenge, captcha_id or "") if captcha_id else None
+    valid = (
+        challenge is not None
+        and db_aware(challenge.expires_at) > utcnow()
+        and answer is not None
+        and verify_code(answer.strip(), challenge.code_hash)
+    )
+    if challenge is not None:
+        db.delete(challenge)  # одноразовая, даже при неверном ответе
+    db.commit()
+    if not valid:
+        missing = not captcha_id or not answer
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "message": (
+                    "Подтвердите, что вы не робот — решите капчу"
+                    if missing
+                    else "Капча решена неверно — обновите вопрос и попробуйте снова"
+                ),
+                "field": "captcha",
+            },
+        )
+
+
+def issue_email_code(db: DBSession, email: str) -> str:
+    """Новый код подтверждения на почту. Возвращает код (для письма)."""
+    code = f"{secrets.randbelow(1_000_000):06d}"
+    db.add(
+        EmailCode(
+            email=email.lower(),
+            code_hash=hash_code(code),
+            purpose="verify",
+            expires_at=utcnow() + timedelta(seconds=EMAIL_CODE_TTL),
+        )
+    )
+    db.commit()
+    return code
+
+
+def check_email_code(db: DBSession, email: str, code: str) -> None:
+    """Проверяет последний код подтверждения; attempts ограничивают подбор."""
+    record = db.scalar(
+        select(EmailCode)
+        .where(EmailCode.email == email.lower(), EmailCode.purpose == "verify")
+        .order_by(EmailCode.created_at.desc())
+    )
+    if record is None:
+        raise HTTPException(
+            status_code=400,
+            detail={"message": "Код не запрашивался — запросите новый", "field": "code"},
+        )
+    if record.expires_at is not None and db_aware(record.expires_at) < utcnow():
+        db.delete(record)
+        db.commit()
+        raise HTTPException(
+            status_code=400,
+            detail={"message": "Код истёк — запросите новый", "field": "code"},
+        )
+    if record.attempts >= EMAIL_CODE_MAX_ATTEMPTS:
+        db.delete(record)
+        db.commit()
+        raise HTTPException(
+            status_code=400,
+            detail={"message": "Слишком много попыток — запросите новый код", "field": "code"},
+        )
+    if not verify_code(code.strip(), record.code_hash):
+        record.attempts += 1
+        db.commit()
+        raise HTTPException(
+            status_code=400,
+            detail={"message": "Неверный код", "field": "code"},
+        )
+    db.delete(record)
+    db.commit()
+
+
+def send_verification_email(db: DBSession, email: str, code: str) -> None:
+    """Код подтверждения на почту; без SMTP остаётся в журнале (демо-режим)."""
+    send_email(
+        db,
+        to=email,
+        subject="GGVAULT — подтверждение почты",
+        body=(
+            "Здравствуйте!\n\n"
+            f"Код подтверждения почты для GGVAULT: {code}\n"
+            f"Действует {EMAIL_CODE_TTL // 60} минут. Если это были не вы — просто"
+            " проигнорируйте письмо.\n\nGGVAULT"
+        ),
+    )
+
+
+def issue_login_challenge(db: DBSession, user: User) -> str:
+    """Промежуточный токен между верным паролем и вторым фактором."""
+    token = create_token()
+    db.add(
+        LoginChallenge(
+            token=token,
+            user_id=user.id,
+            expires_at=utcnow() + timedelta(seconds=LOGIN_CHALLENGE_TTL),
+        )
+    )
+    db.commit()
+    return token
+
+
+def take_login_challenge(db: DBSession, token: str) -> User:
+    """Валидный challenge -> пользователь. Удаляется только при успехе (в login_2fa)."""
+    challenge = db.get(LoginChallenge, token or "")
+    if challenge is None or db_aware(challenge.expires_at) < utcnow():
+        if challenge is not None:
+            db.delete(challenge)
+            db.commit()
+        raise HTTPException(
+            status_code=401,
+            detail={"message": "Время на второй фактор истекло — войдите заново", "field": "code"},
+        )
+    user = db.get(User, challenge.user_id)
+    if user is None:
+        db.delete(challenge)
+        db.commit()
+        raise HTTPException(
+            status_code=401,
+            detail={"message": "Войдите заново", "field": "code"},
+        )
+    return user
 
 
 def item_to_dict(item: OrderItem) -> dict:
@@ -317,6 +740,7 @@ def item_to_dict(item: OrderItem) -> dict:
         "amount": item.amount,
         "price": item.price,
         "qty": item.qty,
+        "keys": [key.code for key in item.keys],
     }
 
 
@@ -343,6 +767,7 @@ def order_to_dict(order: Order) -> dict:
     return_rejection = return_rejection or {}
     # Последнее событие со скриншотами выполнения — их видят и клиент, и сотрудники
     delivery_shots = next((event for event in reversed(order.history) if event.get("screenshots")), None)
+    review = order.review
     return {
         "id": order.code,
         "createdAt": order.created_at.isoformat(),
@@ -352,6 +777,8 @@ def order_to_dict(order: Order) -> dict:
         "discount": order.discount,
         "total": order.total,
         "promo": order.promo,
+        "loyaltyEarned": order.loyalty_earned or 0,
+        "loyaltyPercent": order.loyalty_percent or 0,
         "status": order.status,
         "assignedTo": str(order.assigned_to) if order.assigned_to else None,
         "assignedName": order.assigned_name,
@@ -369,6 +796,7 @@ def order_to_dict(order: Order) -> dict:
         "returnRejectComment": return_rejection.get("rejectComment") or "",
         "returnRejectedAt": return_rejection.get("at"),
         "returnRejectedBy": return_rejection.get("by"),
+        "review": review_to_dict(review) if review else None,
         "nickname": order.nickname,
         "email": order.email,
         "comment": order.comment,
@@ -392,16 +820,94 @@ def get_current_user(request: Request, db: DBSession = Depends(get_db)) -> User:
     return user
 
 
-def require_staff(user: User = Depends(get_current_user)) -> User:
-    if user.role not in ALL_STAFF_ROLES:
-        raise HTTPException(status_code=403, detail={"message": "Доступно только сотрудникам"})
-    return user
-
-
 def require_admin(user: User = Depends(get_current_user)) -> User:
     if user.role != "admin":
         raise HTTPException(status_code=403, detail={"message": "Доступно только администратору"})
     return user
+
+
+def get_optional_user(request: Request, db: DBSession = Depends(get_db)) -> User | None:
+    """Пользователь по токену или None: чат доступен и без входа в аккаунт."""
+    auth = request.headers.get("Authorization", "")
+    token = auth.removeprefix("Bearer ").strip()
+    if not token:
+        return None
+    session = db.get(Session, token)
+    if not session:
+        return None
+    return db.get(User, session.user_id)
+
+
+def require_support(user: User = Depends(get_current_user)) -> User:
+    """Ответ на обращение пишут операторы и администратор."""
+    if user.role not in STAFF_ROLES:
+        raise HTTPException(
+            status_code=403, detail={"message": "Чат разбирают только операторы поддержки"}
+        )
+    return user
+
+
+def require_staff(user: User = Depends(get_current_user)) -> User:
+    """Читать очередь может вся смена: уведомление о новом сообщении получают
+    и операторы, и исполнители — они должны видеть, о чём вопрос."""
+    if user.role not in ALL_STAFF_ROLES:
+        raise HTTPException(
+            status_code=403, detail={"message": "Чат доступен только сотрудникам"}
+        )
+    return user
+
+
+def require_key_manager(user: User = Depends(get_current_user)) -> User:
+    """Пул CD-ключей по играм пополняют исполнители и администратор."""
+    if user.role not in ("admin", "booster"):
+        raise HTTPException(
+            status_code=403,
+            detail={"message": "Ключи по играм загружают исполнители и администратор"},
+        )
+    return user
+
+
+def unique_chat_code(db: DBSession) -> str:
+    while True:
+        code = f"CH-{random.randint(100000, 999999)}"
+        if not db.scalar(select(ChatRequest).where(ChatRequest.code == code)):
+            return code
+
+
+def chat_to_dict(chat: ChatRequest, *, for_staff: bool = True) -> dict[str, Any]:
+    data = {
+        "id": chat.code,
+        "text": chat.text,
+        "status": chat.status,
+        "orderCode": chat.order_code,
+        "createdAt": chat.created_at.isoformat(),
+        "updatedAt": chat.updated_at.isoformat(),
+        "reply": chat.reply_text or "",
+        "repliedAt": chat.replied_at.isoformat() if chat.replied_at else None,
+        "repliedBy": chat.replied_by_name,
+    }
+    # Данные о том, кто пишет, нужны только сотруднику: клиенту они не полезны
+    if for_staff:
+        data.update(
+            {
+                "name": chat.name,
+                "email": chat.email,
+                "userId": str(chat.user_id) if chat.user_id else None,
+                "guestId": chat.guest_id,
+            }
+        )
+    return data
+
+
+def review_to_dict(review: Review) -> dict[str, Any]:
+    return {
+        "id": review.id,
+        "orderId": review.order.code if review.order else None,
+        "author": review.author_name,
+        "rating": review.rating,
+        "text": review.text,
+        "createdAt": review.created_at.isoformat(),
+    }
 
 
 def make_session(db: DBSession, user: User) -> str:
@@ -420,6 +926,117 @@ def unique_order_code(db: DBSession) -> str:
 
 def is_boost_order(order: Order) -> bool:
     return any(item.type == "boost" for item in order.items)
+
+
+# Алфавит без похожих символов (0/O, 1/I/L): ключ легко перепечатать вручную
+KEY_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+
+
+def generate_key_codes(db: DBSession, count: int) -> list[str]:
+    """Генерирует уникальные ключи вида XXXXX-XXXXX-XXXXX-XXXXX."""
+    codes: list[str] = []
+    while len(codes) < count:
+        code = "-".join(
+            "".join(secrets.choice(KEY_ALPHABET) for _ in range(5)) for _ in range(4)
+        )
+        if code in codes:
+            continue
+        if db.scalar(select(OrderKey.id).where(OrderKey.code == code)):
+            continue
+        if db.scalar(select(KeyStock.id).where(KeyStock.code == code)):
+            continue
+        codes.append(code)
+    return codes
+
+
+def issue_order_keys(db: DBSession, order: Order) -> None:
+    """Выдаёт ключи по каждой единице товаров типа key в заказе.
+
+    Сначала берутся ключи из пула исполнителя для этой игры, а если пул
+    пуст — остаток генерируется автоматически.
+    """
+    for item in order.items:
+        if item.type != "key":
+            continue
+        missing = max(0, item.qty - len(item.keys))
+        if missing == 0:
+            continue
+        # Свободные ключи из пула, загруженного исполнителем для этой игры
+        stock = db.scalars(
+            select(KeyStock)
+            .where(KeyStock.game_id == item.game_id, KeyStock.used_at.is_(None))
+            .order_by(KeyStock.id)
+            .limit(missing)
+        ).all()
+        now = utcnow()
+        for entry in stock:
+            entry.used_at = now
+            entry.order_id = order.id
+            db.add(OrderKey(order_id=order.id, item=item, code=entry.code))
+            missing -= 1
+        for code in generate_key_codes(db, missing):
+            db.add(OrderKey(order_id=order.id, item=item, code=code))
+    order.add_history(
+        {
+            "at": utcnow().isoformat(),
+            "by": "GGVAULT",
+            "role": "system",
+            "action": "keys_issued",
+            "status": order.status,
+        }
+    )
+    db.commit()
+
+
+def send_order_keys_email(db: DBSession, order: Order) -> bool:
+    """Отправляет ключи заказа на e-mail клиента (один раз на заказ)."""
+    if order.keys_emailed_at:
+        return False
+    key_items = [item for item in order.items if item.type == "key" and item.keys]
+    if not key_items:
+        return False
+
+    lines = [
+        "Здравствуйте!",
+        "",
+        f"Спасибо за покупку в GGVAULT. Заказ {order.code} оплачен.",
+        "Ваши ключи активации:",
+        "",
+    ]
+    for item in key_items:
+        lines.append(f"{item.game_title} — {item.label or 'Ключ активации'}")
+        for key in item.keys:
+            lines.append(f"  {key.code}")
+        lines.append("")
+    lines.extend(
+        [
+            "Ключи также доступны в разделе «Мои заказы» на сайте.",
+            "",
+            "С уважением,",
+            "GGVAULT",
+        ]
+    )
+
+    now = utcnow()
+    send_email(
+        db,
+        to=order.email,
+        subject=f"Ваши ключи активации — заказ {order.code}",
+        body="\n".join(lines),
+    )
+    order.keys_emailed_at = now
+    order.updated_at = now
+    order.add_history(
+        {
+            "at": now.isoformat(),
+            "by": "GGVAULT",
+            "role": "system",
+            "action": "keys_sent",
+            "status": order.status,
+        }
+    )
+    db.commit()
+    return True
 
 
 def validate_screenshots(screenshots: list[str] | None) -> list[str]:
@@ -470,10 +1087,253 @@ def payment_method_to_dict(method: PaymentMethod) -> dict:
     }
 
 
+def mask_api_key(api_key: str) -> str:
+    """Маска ключа для списка: полный ключ не покидает сервер."""
+    tail = api_key[-4:] if len(api_key) > 8 else ""
+    return f"••••{tail}" if tail else "••••••••"
+
+
+def ai_connection_to_dict(connection: AiConnection) -> dict[str, Any]:
+    return {
+        "id": str(connection.id),
+        "name": connection.name or connection.model_id,
+        "baseUrl": connection.base_url,
+        "modelId": connection.model_id,
+        "apiKeyPreview": mask_api_key(connection.api_key),
+        "prompt": connection.prompt or "",
+        "isActive": connection.is_active,
+        "createdAt": connection.created_at.isoformat(),
+        "updatedAt": connection.updated_at.isoformat(),
+    }
+
+
+# ---------- Нейросеть в чате поддержки ----------
+
+AI_REQUEST_TIMEOUT = 20  # секунд на ответ провайдера
+AI_MAX_TOKENS = 600
+AI_REPLY_MAX = 2000  # символов в ответе клиенту
+AI_HISTORY_MAX = 10  # последних реплик диалога
+
+AI_SUPPORT_PROMPT = """Ты — поддержка интернет-магазина игровой валюты GGVAULT.
+Отвечай кратко, вежливо и только на русском языке.
+Помогай с заказами, оплатой, возвратами и выбором товара.
+Если для ответа нужен номер заказа или e-mail, попроси их у клиента.
+Никогда не проси пароль, коды из SMS или полные данные банковской карты.
+Не обещай возврат денег: его рассматривает оператор.
+Не выдумывай статусы заказов, суммы и сроки — используй только контекст ниже.
+Если вопрос требует ручной проверки, предложи клиенту написать оператору."""
+
+AI_ORDER_STATUS_LABELS = {
+    "processing": "в обработке",
+    "working": "в работе",
+    "delivered": "доставлен",
+    "cancelled": "отменён",
+    "return_requested": "запрошен возврат",
+    "returned": "возвращён",
+}
+
+
+# ---------- Нейросеть в подборе игр ----------
+
+AI_RECOMMEND_GAME_MAX = 6  # игр в одном ответе
+AI_COMMENT_MAX = 600  # символов в комментарии нейросети
+
+# Подписи типов товаров для дайджеста каталога: нейросеть понимает их лучше id
+PRODUCT_TYPE_LABELS = {
+    "currency": "валюта",
+    "subscription": "подписки",
+    "skin": "скины",
+    "boost": "прокачка",
+    "key": "ключи",
+}
+
+AI_RECOMMEND_PROMPT = """Ты — помощник интернет-магазина GGVAULT: подбираешь клиенту игры из его каталога.
+Каталог передан отдельным системным сообщением: id, название, жанры, год выхода, минимальная цена и типы товаров.
+Выбери до 6 игр каталога, которые лучше всего подходят под запрос клиента.
+Отвечай СТРОГО одним валидным JSON без markdown и текста вокруг:
+{"gameIds": ["elden-ring", "hades"], "comment": "1-2 предложения по-русски о том, почему подходят"}
+Правила:
+- в gameIds — только id из каталога, ничего не выдумывай; порядок — от самой подходящей;
+- в comment — 1-2 коротких предложения по-русски, без списков;
+- если клиент назвал бюджет, не предлагай игры дороже него;
+- если запрос общий, предложи самые популярные и высоко оценённые игры каталога."""
+
+
+def build_catalog_digest(games: list[Game]) -> list[dict[str, Any]]:
+    """Компактное описание каталога для системного сообщения нейросети."""
+    digest: list[dict[str, Any]] = []
+    for game in games:
+        prices = [product.price for product in game.products]
+        digest.append(
+            {
+                "id": game.id,
+                "title": game.title,
+                "category": game.category,
+                "genres": game.genres,
+                "year": game.release_year,
+                "minPrice": min(prices) if prices else None,
+                "types": sorted(
+                    {PRODUCT_TYPE_LABELS.get(p.type, p.type) for p in game.products}
+                ),
+                "rating": game.rating,
+            }
+        )
+    return digest
+
+
+def parse_ai_recommendation(raw: str) -> tuple[list[str], str]:
+    """Достаёт {"gameIds": [...], "comment": "..."} из ответа модели.
+
+    Модель может обернуть JSON в ```...``` или добавить пояснения вокруг —
+    срезаем ограждения и ищем первый объект. Разобрать не удалось —
+    возвращаем пустой список и сырой текст: клиент всё равно увидит ответ.
+    """
+    fallback = raw.strip()[:AI_REPLY_MAX]
+    text = raw.strip()
+    fenced = re.search(r"```(?:json)?\s*(.+?)\s*```", text, re.DOTALL)
+    if fenced:
+        text = fenced.group(1)
+    data: Any = None
+    try:
+        data = json.loads(text)
+    except ValueError:
+        candidate = re.search(r"\{.*\}", text, re.DOTALL)
+        if candidate:
+            try:
+                data = json.loads(candidate.group(0))
+            except ValueError:
+                data = None
+    if not isinstance(data, (dict, list)):
+        return [], fallback
+    # Модель может назвать поле ids/games вместо gameIds или вернуть список
+    # объектов {"id": ..., "reason": ...} — понимаем все три варианта
+    items: Any = data if isinstance(data, list) else None
+    if isinstance(data, dict):
+        for key, value in data.items():
+            if str(key).lower().replace("_", "") in ("gameids", "ids", "games"):
+                items = value
+                break
+    ids: list[str] = []
+    for item in items if isinstance(items, list) else []:
+        if isinstance(item, str) and item.strip():
+            ids.append(item.strip())
+        elif isinstance(item, dict):
+            for key in ("id", "gameId", "game_id"):
+                if isinstance(item.get(key), str) and item[key].strip():
+                    ids.append(item[key].strip())
+                    break
+    if not isinstance(data, dict):
+        return ids, ""
+    comment = data.get("comment")
+    comment = comment.strip()[:AI_COMMENT_MAX] if isinstance(comment, str) else ""
+    return ids, comment
+
+
+def get_active_ai_connection(db: DBSession) -> AiConnection | None:
+    """Активная нейросеть; если в БД несколько, берём последнюю изменённую."""
+    return db.scalar(
+        select(AiConnection)
+        .where(AiConnection.is_active.is_(True))
+        .order_by(AiConnection.updated_at.desc())
+    )
+
+
+def build_ai_messages(
+    payload: ChatAskInput, user: User | None, db: DBSession, system_prompt: str
+) -> list[dict[str, str]]:
+    """Системная инструкция + проверенный контекст заказа + история диалога."""
+    messages: list[dict[str, str]] = [
+        {"role": "system", "content": system_prompt.strip() or AI_SUPPORT_PROMPT}
+    ]
+
+    order_code = (payload.orderCode or "").strip().upper() or None
+    if order_code and user is not None:
+        order = db.scalar(select(Order).where(Order.code == order_code))
+        # Заказ показываем нейросети, только если он принадлежит этому клиенту
+        if order and order.user_id == user.id:
+            status = AI_ORDER_STATUS_LABELS.get(order.status, order.status)
+            messages.append(
+                {
+                    "role": "system",
+                    "content": f"Заказ {order.code}: статус {status}, сумма {order.total} руб.",
+                }
+            )
+
+    for item in payload.history[-AI_HISTORY_MAX:]:
+        messages.append({"role": item.role, "content": item.content})
+    messages.append({"role": "user", "content": payload.text.strip()})
+    return messages
+
+
+def request_ai_reply(connection: AiConnection, messages: list[dict[str, str]]) -> str:
+    """Запрос к OpenAI-совместимому API. Ключ остаётся на сервере."""
+    url = connection.base_url.rstrip("/")
+    if not url.endswith("/chat/completions"):
+        url = f"{url}/chat/completions"
+
+    body = json.dumps(
+        {
+            "model": connection.model_id,
+            "messages": messages,
+            "temperature": 0.3,
+            "max_tokens": AI_MAX_TOKENS,
+        },
+        ensure_ascii=False,
+    ).encode("utf-8")
+
+    request_error = {
+        "message": "Нейросеть не смогла ответить. Передайте вопрос оператору или попробуйте позже."
+    }
+    try:
+        request = urllib_request.Request(
+            url,
+            data=body,
+            method="POST",
+            headers={
+                "Authorization": f"Bearer {connection.api_key}",
+                "Content-Type": "application/json",
+                "Accept": "application/json",
+            },
+        )
+        with urllib_request.urlopen(request, timeout=AI_REQUEST_TIMEOUT) as response:
+            raw = response.read(2_000_000)
+    except urllib_error.HTTPError:
+        raise HTTPException(status_code=502, detail=request_error)
+    except (urllib_error.URLError, TimeoutError, OSError, ValueError):
+        raise HTTPException(status_code=502, detail=request_error)
+
+    try:
+        data = json.loads(raw.decode("utf-8", errors="replace"))
+        content = data["choices"][0]["message"]["content"]
+    except (ValueError, KeyError, IndexError, TypeError):
+        raise HTTPException(status_code=502, detail=request_error)
+
+    # Некоторые провайдеры отдают content списком частей
+    if isinstance(content, list):
+        content = "".join(
+            part.get("text", "") for part in content if isinstance(part, dict)
+        )
+    if not isinstance(content, str):
+        raise HTTPException(status_code=502, detail=request_error)
+
+    content = content.strip()
+    if not content:
+        raise HTTPException(status_code=502, detail=request_error)
+    return content[:AI_REPLY_MAX]
+
+
 # ---------- Маршруты ----------
+
+
+@app.get("/api/captcha")
+def get_captcha(db: DBSession = Depends(get_db)) -> dict[str, str]:
+    """Вопрос математической капчи для форм входа и регистрации."""
+    return issue_captcha(db)
+
 
 @app.post("/api/register", status_code=201)
 def register(payload: RegisterInput, db: DBSession = Depends(get_db)) -> dict[str, Any]:
+    check_captcha(db, payload.captchaId, payload.captchaAnswer)
     email = payload.email.lower()
     if db.scalar(select(User).where(User.email == email)):
         raise HTTPException(
@@ -485,15 +1345,79 @@ def register(payload: RegisterInput, db: DBSession = Depends(get_db)) -> dict[st
         email=email,
         password_hash=hash_password(payload.password),
         role="user",
+        # В e2e-тестах без SMTP подтверждение пропускается флагом окружения
+        email_verified=_test_flag("GGVAULT_DISABLE_EMAIL_VERIFICATION"),
     )
     db.add(user)
     db.commit()
+    if _test_flag("GGVAULT_DISABLE_EMAIL_VERIFICATION"):
+        token = make_session(db, user)
+        return {"token": token, "user": user_to_dict(user), "verificationRequired": False}
+    # Новый аккаунт подтверждает почту кодом из письма: без этого заказы
+    # недоступны (см. require_verified_user)
+    code = issue_email_code(db, email)
+    send_verification_email(db, email, code)
     token = make_session(db, user)
-    return {"token": token, "user": user_to_dict(user)}
+    result: dict[str, Any] = {
+        "token": token,
+        "user": user_to_dict(user),
+        "verificationRequired": True,
+    }
+    # Без SMTP письмо не уйдёт — в демо-режиме показываем код на экране
+    if not SMTP_CONFIGURED:
+        result["devCode"] = code
+    return result
+
+
+@app.post("/api/verify-email")
+def verify_email(
+    payload: VerifyEmailInput,
+    db: DBSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict:
+    """Подтверждение почты кодом из письма."""
+    if user.email_verified:
+        return {"ok": True, "user": user_to_dict(user)}
+    check_email_code(db, user.email, payload.code)
+    user.email_verified = True
+    db.commit()
+    return {"ok": True, "user": user_to_dict(user)}
+
+
+@app.post("/api/resend-verification")
+def resend_verification(
+    db: DBSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    """Повторная отправка кода: не чаще одного раза в минуту."""
+    if user.email_verified:
+        return {"ok": True, "sent": False, "user": user_to_dict(user)}
+    last = db.scalar(
+        select(EmailCode)
+        .where(EmailCode.email == user.email, EmailCode.purpose == "verify")
+        .order_by(EmailCode.created_at.desc())
+    )
+    if last is not None and utcnow() < db_aware(last.created_at) + timedelta(
+        seconds=EMAIL_CODE_RESEND_AFTER
+    ):
+        wait = EMAIL_CODE_RESEND_AFTER - int(
+            (utcnow() - db_aware(last.created_at)).total_seconds()
+        )
+        raise HTTPException(
+            status_code=429,
+            detail={"message": f"Повторите через {wait} сек.", "field": "code"},
+        )
+    code = issue_email_code(db, user.email)
+    send_verification_email(db, user.email, code)
+    result: dict[str, Any] = {"ok": True, "sent": True, "user": user_to_dict(user)}
+    if not SMTP_CONFIGURED:
+        result["devCode"] = code
+    return result
 
 
 @app.post("/api/login")
 def login(payload: LoginInput, db: DBSession = Depends(get_db)) -> dict[str, Any]:
+    check_captcha(db, payload.captchaId, payload.captchaAnswer)
     email = payload.email.lower()
     user = db.scalar(select(User).where(User.email == email))
     if not user:
@@ -506,8 +1430,155 @@ def login(payload: LoginInput, db: DBSession = Depends(get_db)) -> dict[str, Any
             status_code=401,
             detail={"message": "Неверный пароль", "field": "password"},
         )
+    # Двухфакторная защита: сначала временный challenge, затем код из приложения
+    if user.totp_enabled:
+        return {"twoFactorRequired": True, "challenge": issue_login_challenge(db, user)}
     token = make_session(db, user)
     return {"token": token, "user": user_to_dict(user)}
+
+
+@app.post("/api/login/2fa")
+def login_2fa(payload: Login2FAInput, db: DBSession = Depends(get_db)) -> dict[str, Any]:
+    """Второй фактор входа: код TOTP или резервный код."""
+    challenge = db.get(LoginChallenge, payload.challenge or "")
+    user = take_login_challenge(db, payload.challenge)
+    # Лимит попыток на один challenge: перебор кодов бессмыслен
+    challenge.attempts += 1
+    if challenge.attempts > LOGIN_CHALLENGE_MAX_ATTEMPTS:
+        db.delete(challenge)
+        db.commit()
+        raise HTTPException(
+            status_code=401,
+            detail={"message": "Слишком много попыток — войдите заново", "field": "code"},
+        )
+    totp = pyotp.TOTP(user.totp_secret or "")
+    code = payload.code.strip().upper()
+    ok = totp.verify(code, valid_window=1) or _use_backup_code(db, user, code)
+    if ok:
+        db.delete(challenge)
+        db.commit()
+    else:
+        db.commit()
+        raise HTTPException(
+            status_code=401,
+            detail={"message": "Неверный код подтверждения", "field": "code"},
+        )
+    token = make_session(db, user)
+    return {"token": token, "user": user_to_dict(user)}
+
+
+def _use_backup_code(db: DBSession, user: User, code: str) -> bool:
+    """Размен резервного кода 2FA: одноразовый, формат XXXX-XXXX."""
+    normalized = code.replace(" ", "").upper()
+    codes = db.scalars(
+        select(BackupCode).where(BackupCode.user_id == user.id, BackupCode.used_at.is_(None))
+    ).all()
+    for record in codes:
+        if verify_code(normalized, record.code_hash):
+            record.used_at = utcnow()
+            db.commit()
+            return True
+    return False
+
+
+def _otpauth_qr_svg(url: str) -> str:
+    """QR-код otpauth-ссылки в SVG (без Pillow)."""
+    qr = qrcode.QRCode(image_factory=qrcode.image.svg.SvgPathImage, box_size=12, border=2)
+    qr.add_data(url)
+    qr.make(fit=True)
+    buffer = io.BytesIO()
+    qr.make_image().save(buffer)
+    return buffer.getvalue().decode()
+
+
+@app.post("/api/2fa/setup")
+def totp_setup(
+    db: DBSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    """Начало настройки 2FA: секрет и QR-код для приложения-аутентификатора."""
+    secret = pyotp.random_base32()
+    user.totp_secret = secret
+    user.totp_enabled = False  # включится после первого верного кода
+    db.commit()
+    url = pyotp.totp.TOTP(secret).provisioning_uri(
+        name=user.email, issuer_name="GGVAULT"
+    )
+    return {"otpauthUrl": url, "qrSvg": _otpauth_qr_svg(url)}
+
+
+@app.post("/api/2fa/enable")
+def totp_enable(
+    payload: TwoFASetupInput,
+    db: DBSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    """Включение 2FA: проверяем код и выдаём резервные коды (один раз)."""
+    if user.totp_enabled:
+        raise HTTPException(
+            status_code=400,
+            detail={"message": "Двухфакторная защита уже включена"},
+        )
+    if not user.totp_secret:
+        raise HTTPException(
+            status_code=400,
+            detail={"message": "Сначала откройте настройку 2FA", "field": "code"},
+        )
+    totp = pyotp.TOTP(user.totp_secret)
+    if not totp.verify(payload.code.strip(), valid_window=1):
+        raise HTTPException(
+            status_code=400,
+            detail={"message": "Неверный код — попробуйте следующий", "field": "code"},
+        )
+    user.totp_enabled = True
+    # Старые резервные коды аннулируем, выдаём новый набор
+    for old in db.scalars(
+        select(BackupCode).where(BackupCode.user_id == user.id, BackupCode.used_at.is_(None))
+    ):
+        old.used_at = utcnow()
+    backup_codes: list[str] = []
+    for _ in range(BACKUP_CODES_COUNT):
+        code = f"{secrets.randbelow(10000):04d}-{secrets.randbelow(10000):04d}"
+        backup_codes.append(code)
+        db.add(BackupCode(user_id=user.id, code_hash=hash_code(code)))
+    db.commit()
+    return {"ok": True, "user": user_to_dict(user), "backupCodes": backup_codes}
+
+
+@app.post("/api/2fa/disable")
+def totp_disable(
+    payload: TwoFADisableInput,
+    db: DBSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict:
+    """Выключение 2FA — только по паролю."""
+    if not verify_password(payload.password, user.password_hash):
+        raise HTTPException(
+            status_code=401,
+            detail={"message": "Неверный пароль", "field": "password"},
+        )
+    user.totp_enabled = False
+    user.totp_secret = None
+    for old in db.scalars(
+        select(BackupCode).where(BackupCode.user_id == user.id, BackupCode.used_at.is_(None))
+    ):
+        old.used_at = utcnow()
+    db.commit()
+    return {"ok": True, "user": user_to_dict(user)}
+
+
+def require_verified_user(user: User = Depends(get_current_user)) -> User:
+    """Заказы и отзывы — только с подтверждённой почтой."""
+    if not user.email_verified and not _test_flag("GGVAULT_DISABLE_EMAIL_VERIFICATION"):
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "message": "Подтвердите e-mail кодом из письма, чтобы продолжить",
+                "field": "email",
+                "code": "email_not_verified",
+            },
+        )
+    return user
 
 
 @app.post("/api/logout")
@@ -623,13 +1694,109 @@ def request_order_return(
         }
     )
     db.commit()
+    db.refresh(order)
     return {"order": order_to_dict(order)}
+
+
+def public_review_to_dict(review: Review) -> dict[str, Any]:
+    """Отзыв для витрины: без номера заказа, но с названиями игр."""
+    games: list[str] = []
+    if review.order:
+        for item in review.order.items:
+            if item.game_title and item.game_title not in games:
+                games.append(item.game_title)
+    elif review.game_title:
+        games.append(review.game_title)
+    return {
+        "id": review.id,
+        "author": review.author_name,
+        "rating": review.rating,
+        "text": review.text,
+        "games": games,
+        "createdAt": review.created_at.isoformat(),
+    }
+
+
+@app.get("/api/reviews")
+def list_public_reviews(
+    limit: int = 12,
+    sort: str = "new",
+    db: DBSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Отзывы покупателей для главной страницы.
+
+    sort=new — сначала свежие; sort=old — сначала старые;
+    sort=rating — сначала с высокой оценкой, при равных оценках свежие выше.
+    """
+    limit = max(1, min(limit, 50))
+    if sort == "old":
+        order = (Review.created_at.asc(), Review.id.asc())
+    elif sort == "rating":
+        order = (Review.rating.desc(), Review.created_at.desc(), Review.id.desc())
+    else:
+        sort = "new"
+        order = (Review.created_at.desc(), Review.id.desc())
+    total = db.scalar(select(func.count()).select_from(Review)) or 0
+    rows = db.scalars(select(Review).order_by(*order).limit(limit)).all()
+    return {
+        "reviews": [public_review_to_dict(review) for review in rows],
+        "total": total,
+        "sort": sort,
+    }
+
+
+@app.post("/api/orders/{code}/review", status_code=201)
+def create_order_review(
+    code: str,
+    payload: ReviewInput,
+    user: User = Depends(require_verified_user),
+    db: DBSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Отзыв на заказ: один на весь заказ, только после доставки."""
+    order = db.scalar(select(Order).where(Order.code == code))
+    if not order:
+        raise HTTPException(status_code=404, detail={"message": "Заказ не найден"})
+    if order.user_id != user.id:
+        raise HTTPException(
+            status_code=403,
+            detail={"message": "Оставить отзыв может только владелец заказа"},
+        )
+    if order.status != "delivered":
+        raise HTTPException(
+            status_code=400,
+            detail={"message": "Отзыв можно оставить только после получения заказа"},
+        )
+    if order.review:
+        raise HTTPException(
+            status_code=409,
+            detail={"message": "Отзыв по этому заказу уже оставлен"},
+        )
+
+    review = Review(
+        order_id=order.id,
+        user_id=user.id,
+        author_name=user.name,
+        rating=payload.rating,
+        text=payload.text,
+    )
+    db.add(review)
+    try:
+        db.commit()
+    except IntegrityError:
+        # Две одновременные отправки: уникальный order_id не даст сохранить второй
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail={"message": "Отзыв по этому заказу уже оставлен"},
+        )
+    db.refresh(order)
+    return {"order": order_to_dict(order), "review": review_to_dict(review)}
 
 
 @app.post("/api/orders", status_code=201)
 def create_order(
     payload: OrderCreateInput,
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_verified_user),
     db: DBSession = Depends(get_db),
 ) -> dict[str, Any]:
     # Цены, скидки и состав заказа считаем только по серверному каталогу в БД:
@@ -687,7 +1854,17 @@ def create_order(
         discount = math.floor(subtotal * promo["discount"] + 0.5)
 
     discount = min(discount, subtotal)
+    total = subtotal - discount
     now = datetime.now(timezone.utc)
+    # Программа лояльности: процент зависит от числа прошлых покупок, 1 балл = 1 ₽
+    past_orders = db.scalar(
+        select(func.count()).select_from(Order).where(Order.user_id == user.id)
+    ) or 0
+    loyalty_percent = loyalty_percent_for(past_orders)
+    loyalty_earned = max(0, math.floor(total * loyalty_percent / 100))
+    # Заказ целиком из CD-ключей не требует оператора и исполнителя: ключи
+    # выдаются сразу при оплате и уходят клиенту на почту.
+    auto_keys = all(item["product"].type == "key" for item in order_items)
     order = Order(
         code=unique_order_code(db),
         user_id=user.id,
@@ -697,9 +1874,11 @@ def create_order(
         payment_method=payload.paymentMethod,
         subtotal=subtotal,
         discount=discount,
-        total=subtotal - discount,
+        total=total,
         promo=promo_code,
-        status="processing",
+        loyalty_earned=loyalty_earned,
+        loyalty_percent=loyalty_percent,
+        status="delivered" if auto_keys else "processing",
         created_at=now,
         updated_at=now,
     )
@@ -709,7 +1888,7 @@ def create_order(
             "by": user.name,
             "role": user.role,
             "action": "created",
-            "status": "processing",
+            "status": order.status,
         }
     )
     for item in order_items:
@@ -733,8 +1912,16 @@ def create_order(
             )
         )
     db.add(order)
+    if loyalty_earned > 0:
+        user.loyalty_points = (user.loyalty_points or 0) + loyalty_earned
     db.commit()
-    return {"order": order_to_dict(order)}
+    db.refresh(order)
+
+    if auto_keys:
+        issue_order_keys(db, order)
+        send_order_keys_email(db, order)
+
+    return {"order": order_to_dict(order), "loyaltyPoints": user.loyalty_points or 0}
 
 
 @app.patch("/api/orders/{code}")
@@ -749,6 +1936,7 @@ def update_order(
         raise HTTPException(status_code=404, detail={"message": "Заказ не найден"})
 
     is_staff = user.role in STAFF_ROLES
+    is_admin = user.role == "admin"
     is_booster = user.role == "booster"
     is_owner = order.user_id == user.id
     if not (is_staff or is_booster or is_owner):
@@ -785,10 +1973,27 @@ def update_order(
             raise HTTPException(
                 status_code=400, detail={"message": "Заказ уже возвращён"}
             )
-        # Клиент не может менять статус своего заказа — только сотрудники
-        # и исполнитель (в рамках своих заказов на прокачку).
-        if is_staff:
+        # Клиент не может менять статус своего заказа. Администратор может всё,
+        # оператор — только свои заказы и заявки на возврат, исполнитель —
+        # только свои заказы на прокачку.
+        if is_admin:
             allowed = True
+        elif user.role == "operator":
+            is_mine = order.assigned_to == user.id or payload.assignedTo == user.id
+            handles_return = previous_status == "return_requested" and payload.status in (
+                "returned",
+                "delivered",
+            )
+            if previous_status in FINAL_ORDER_STATUSES:
+                allowed = False
+            elif handles_return:
+                allowed = True
+            else:
+                allowed = is_mine and payload.status in (
+                    "working",
+                    "delivered",
+                    "cancelled",
+                )
         elif is_booster:
             allowed = payload.status in ("working", "delivered") and (
                 order.assigned_to == user.id or payload.assignedTo == user.id
@@ -823,6 +2028,12 @@ def update_order(
                 )
         order.status = payload.status
         changes.append("status")
+        # При подтверждённом возврате списываем начисленные баллы
+        if status_action == "return_approved" and order.loyalty_earned > 0:
+            owner = db.get(User, order.user_id) if order.user_id else None
+            if owner is not None:
+                owner.loyalty_points = max(0, (owner.loyalty_points or 0) - order.loyalty_earned)
+                order.loyalty_earned = 0
     if (is_staff or is_booster) and "assignedTo" in payload.model_fields_set:
         if is_booster:
             # Исполнитель может только взять свободный заказ в работу на себя
@@ -837,6 +2048,25 @@ def update_order(
             if order.assigned_to is not None:
                 raise HTTPException(
                     status_code=403, detail={"message": "Заказ уже назначен на другого исполнителя"}
+                )
+            assignee = user
+        elif user.role == "operator":
+            # Оператор берёт свободный заказ на себя; переназначать и снимать
+            # сотрудников может только администратор.
+            if payload.assignedTo is None:
+                raise HTTPException(
+                    status_code=403,
+                    detail={"message": "Снять сотрудника с заказа может только администратор"},
+                )
+            if payload.assignedTo != user.id:
+                raise HTTPException(
+                    status_code=403,
+                    detail={"message": "Оператор может взять в работу только себя"},
+                )
+            if order.assigned_to not in (None, user.id):
+                raise HTTPException(
+                    status_code=403,
+                    detail={"message": "Заказ уже назначен на другого сотрудника"},
                 )
             assignee = user
         elif payload.assignedTo is None:
@@ -907,6 +2137,15 @@ def update_order(
         order.add_history(event)
         db.commit()
 
+    # Смешанный заказ: ключи выдаём и отправляем на почту в момент доставки,
+    # остальные позиции доставляет оператор как обычно
+    if order.status == "delivered" and any(
+        item.type == "key" for item in order.items
+    ):
+        if any(item.type == "key" and not item.keys for item in order.items):
+            issue_order_keys(db, order)
+        send_order_keys_email(db, order)
+
     return {"order": order_to_dict(order)}
 
 
@@ -917,6 +2156,183 @@ def list_staff(
 ) -> dict:
     staff = db.scalars(select(User).where(User.role.in_(ALL_STAFF_ROLES))).all()
     return {"staff": [user_to_dict(member) for member in staff]}
+
+
+@app.post("/api/staff", status_code=201)
+def create_staff(
+    payload: StaffCreateInput,
+    user: User = Depends(require_admin),
+    db: DBSession = Depends(get_db),
+) -> dict:
+    """Администратор добавляет сотрудника: оператора, исполнителя или админа."""
+    email = payload.email.lower()
+    if db.scalar(select(User).where(User.email == email)):
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "message": "Аккаунт с такой почтой уже зарегистрирован",
+                "field": "email",
+            },
+        )
+    member = User(
+        name=payload.name.strip(),
+        email=email,
+        password_hash=hash_password(payload.password),
+        role=payload.role,
+        title=payload.title.strip() or None,
+        color=payload.color or None,
+    )
+    db.add(member)
+    db.commit()
+    return {"staff": user_to_dict(member)}
+
+
+# ---------- Пул CD-ключей по играм ----------
+
+KEY_STOCK_MAX_BATCH = 500
+KEY_STOCK_CODE_MIN = 4
+KEY_STOCK_CODE_MAX = 128
+KEY_STOCK_SEPARATORS_RE = re.compile(r"[\s,;]+")
+
+
+def parse_stock_codes(raw: str) -> list[str]:
+    """Разбирает вставленный список ключей: строки, запятые и точки с запятой."""
+    codes: list[str] = []
+    seen: set[str] = set()
+    for part in KEY_STOCK_SEPARATORS_RE.split(raw):
+        code = part.strip()
+        if not code or code in seen:
+            continue
+        seen.add(code)
+        codes.append(code)
+    return codes
+
+
+def key_stock_to_dict(entry: KeyStock, game: Game | None, order_code: str | None) -> dict:
+    return {
+        "id": str(entry.id),
+        "gameId": entry.game_id,
+        "gameTitle": game.title if game else entry.game_id,
+        "code": entry.code,
+        "status": "used" if entry.used_at else "available",
+        "orderId": order_code,
+        "addedBy": entry.added_by_name,
+        "createdAt": entry.created_at.isoformat(),
+        "usedAt": entry.used_at.isoformat() if entry.used_at else None,
+    }
+
+
+@app.get("/api/key-stock")
+def list_key_stock(
+    user: User = Depends(require_key_manager),
+    db: DBSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Пул ключей по играм: свободные и уже выданные покупателям."""
+    rows = db.scalars(select(KeyStock).order_by(KeyStock.created_at.desc())).all()
+    games = {game.id: game for game in db.scalars(select(Game)).all()}
+    order_codes = {
+        order.id: order.code
+        for order in db.scalars(
+            select(Order).where(Order.id.in_({row.order_id for row in rows if row.order_id}))
+        ).all()
+    } if rows else {}
+    keys = [
+        key_stock_to_dict(row, games.get(row.game_id), order_codes.get(row.order_id))
+        for row in rows
+    ]
+    # Сводка по играм: сколько свободных ключей осталось
+    summary: dict[str, dict[str, Any]] = {}
+    for entry in keys:
+        item = summary.setdefault(
+            entry["gameId"],
+            {
+                "gameId": entry["gameId"],
+                "gameTitle": entry["gameTitle"],
+                "available": 0,
+                "used": 0,
+            },
+        )
+        item["available" if entry["status"] == "available" else "used"] += 1
+    return {"keys": keys, "games": sorted(summary.values(), key=lambda row: row["gameTitle"])}
+
+
+@app.post("/api/key-stock", status_code=201)
+def add_key_stock(
+    payload: KeyStockInput,
+    user: User = Depends(require_key_manager),
+    db: DBSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Исполнитель загружает набор ключей для конкретной игры."""
+    game = db.get(Game, payload.gameId)
+    if game is None:
+        raise HTTPException(
+            status_code=404,
+            detail={"message": "Игра не найдена", "field": "gameId"},
+        )
+
+    codes = parse_stock_codes(payload.codes)
+    if not codes:
+        raise HTTPException(
+            status_code=400,
+            detail={"message": "Вставьте хотя бы один ключ", "field": "codes"},
+        )
+    if len(codes) > KEY_STOCK_MAX_BATCH:
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "message": f"За один раз можно загрузить не больше {KEY_STOCK_MAX_BATCH} ключей",
+                "field": "codes",
+            },
+        )
+
+    added: list[KeyStock] = []
+    skipped: list[str] = []
+    for code in codes:
+        if not (KEY_STOCK_CODE_MIN <= len(code) <= KEY_STOCK_CODE_MAX):
+            skipped.append(code)
+            continue
+        # Ключ не должен повторяться ни в пуле, ни в уже выданных заказах
+        if db.scalar(select(KeyStock.id).where(KeyStock.code == code)):
+            skipped.append(code)
+            continue
+        if db.scalar(select(OrderKey.id).where(OrderKey.code == code)):
+            skipped.append(code)
+            continue
+        entry = KeyStock(
+            game_id=game.id,
+            code=code,
+            added_by_id=user.id,
+            added_by_name=user.name,
+        )
+        db.add(entry)
+        added.append(entry)
+
+    db.commit()
+    return {
+        "added": len(added),
+        "skipped": skipped,
+        "keys": [key_stock_to_dict(entry, game, None) for entry in added],
+    }
+
+
+@app.delete("/api/key-stock/{key_id}")
+def delete_key_stock(
+    key_id: int,
+    user: User = Depends(require_key_manager),
+    db: DBSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Удаляет свободный ключ из пула; выданный покупателю удалять нельзя."""
+    entry = db.get(KeyStock, key_id)
+    if entry is None:
+        raise HTTPException(status_code=404, detail={"message": "Ключ не найден"})
+    if entry.used_at:
+        raise HTTPException(
+            status_code=409,
+            detail={"message": "Ключ уже выдан покупателю — удалить его нельзя"},
+        )
+    db.delete(entry)
+    db.commit()
+    return {"ok": True}
 
 
 # ---------- Способы оплаты ----------
@@ -1087,13 +2503,154 @@ def delete_promo_route(
     return {"ok": True}
 
 
+# ---------- Нейросети ----------
+# Администратор добавляет подключение к API языковой модели: ключ, базовый
+# адрес и id модели. Ключ хранится в БД и в ответах показывается только маской.
+
+@app.get("/api/ai/connections")
+def list_ai_connections(
+    user: User = Depends(require_admin),
+    db: DBSession = Depends(get_db),
+) -> dict[str, Any]:
+    connections = db.scalars(
+        select(AiConnection).order_by(AiConnection.created_at.desc())
+    ).all()
+    return {"connections": [ai_connection_to_dict(item) for item in connections]}
+
+
+@app.post("/api/ai/connections", status_code=201)
+def create_ai_connection(
+    payload: AiConnectionInput,
+    user: User = Depends(require_admin),
+    db: DBSession = Depends(get_db),
+) -> dict[str, Any]:
+    base_url = payload.baseUrl.strip().rstrip("/")
+    model_id = payload.modelId.strip()
+    api_key = payload.apiKey.strip()
+    if not api_key:
+        raise HTTPException(
+            status_code=400,
+            detail={"message": "Укажите API-ключ", "field": "apiKey"},
+        )
+
+    duplicate = db.scalar(
+        select(AiConnection).where(
+            AiConnection.base_url == base_url,
+            AiConnection.model_id == model_id,
+        )
+    )
+    if duplicate:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "message": "Такая нейросеть уже добавлена — измените адрес или id модели",
+                "field": "modelId",
+            },
+        )
+
+    connections = db.scalars(select(AiConnection)).all()
+    is_active = payload.isActive or not connections
+    if is_active:
+        for connection in connections:
+            connection.is_active = False
+
+    connection = AiConnection(
+        name=payload.name.strip() or model_id,
+        base_url=base_url,
+        model_id=model_id,
+        api_key=api_key,
+        prompt=payload.prompt.strip(),
+        is_active=is_active,
+    )
+    db.add(connection)
+    db.commit()
+    return {"connection": ai_connection_to_dict(connection)}
+
+
+@app.patch("/api/ai/connections/{connection_id}")
+def update_ai_connection(
+    connection_id: int,
+    payload: AiConnectionUpdateInput,
+    user: User = Depends(require_admin),
+    db: DBSession = Depends(get_db),
+) -> dict[str, Any]:
+    connection = db.get(AiConnection, connection_id)
+    if connection is None:
+        raise HTTPException(status_code=404, detail={"message": "Нейросеть не найдена"})
+
+    # Активной может быть только одна нейросеть
+    if payload.isActive is not None:
+        if payload.isActive:
+            for other in db.scalars(
+                select(AiConnection).where(AiConnection.id != connection_id)
+            ).all():
+                other.is_active = False
+        connection.is_active = payload.isActive
+    if payload.prompt is not None:
+        connection.prompt = payload.prompt.strip()
+    connection.updated_at = utcnow()
+    db.commit()
+    return {"connection": ai_connection_to_dict(connection)}
+
+
+@app.delete("/api/ai/connections/{connection_id}")
+def delete_ai_connection(
+    connection_id: int,
+    user: User = Depends(require_admin),
+    db: DBSession = Depends(get_db),
+) -> dict:
+    connection = db.get(AiConnection, connection_id)
+    if connection is None:
+        raise HTTPException(status_code=404, detail={"message": "Нейросеть не найдена"})
+    db.delete(connection)
+    db.commit()
+    return {"ok": True}
+
+
 # ---------- Каталог в БД ----------
 
 @app.get("/api/catalog")
 def get_catalog(db: DBSession = Depends(get_db)) -> dict:
     """Каталог игр и товаров из БД — публичный, без авторизации."""
     games = db.scalars(select(Game).order_by(Game.position)).all()
-    return {"games": [game_to_dict(game) for game in games]}
+    return {
+        "games": [game_to_dict(game) for game in games],
+        "countdown": countdown_payload(db),
+    }
+
+
+@app.get("/api/countdown")
+def get_countdown(db: DBSession = Depends(get_db)) -> dict[str, Any]:
+    """Публичная настройка баннера отсчёта до релиза игры."""
+    return countdown_payload(db)
+
+
+@app.put("/api/countdown")
+def set_countdown(
+    payload: CountdownInput,
+    user: User = Depends(require_admin),
+    db: DBSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Администратор выбирает игру и дату релиза для баннера на главной."""
+    game = db.get(Game, payload.gameId)
+    if game is None:
+        raise HTTPException(status_code=404, detail={"message": "Игра не найдена в каталоге"})
+    set_setting(db, COUNTDOWN_GAME_KEY, payload.gameId)
+    set_setting(db, COUNTDOWN_DATE_KEY, payload.releaseAt)
+    db.commit()
+    return countdown_payload(db)
+
+
+@app.delete("/api/countdown")
+def clear_countdown(
+    user: User = Depends(require_admin),
+    db: DBSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Убрать баннер отсчёта с главной."""
+    set_setting(db, COUNTDOWN_GAME_KEY, None)
+    set_setting(db, COUNTDOWN_DATE_KEY, None)
+    db.commit()
+    return {"game": None, "releaseAt": None}
 
 
 @app.post("/api/games", status_code=201)
@@ -1103,13 +2660,18 @@ def create_game(
     db: DBSession = Depends(get_db),
 ) -> dict[str, Any]:
     """Новая игра каталога; игра и товары сохраняются в БД."""
+    category = payload.category.strip()
+    genres = [genre.strip() for genre in payload.genres if genre.strip()] or [category]
     game = Game(
         id=unique_game_id_db(db, payload.title.strip()),
         image="",
         title=payload.title.strip(),
         currency=payload.currency.strip(),
         emoji=payload.emoji.strip() or "🎮",
-        category=payload.category.strip(),
+        category=category,
+        genres_json=json.dumps(genres, ensure_ascii=False),
+        release_year=payload.releaseYear,
+        release_status=payload.releaseStatus,
         platform=payload.platform.strip(),
         delivery=payload.delivery.strip() or "1–3 мин",
         rating=5.0,
@@ -1167,21 +2729,284 @@ def create_game_product(
     return {"gameId": game_id, "product": product_to_dict(product)}
 
 
+# ---------- Чат поддержки ----------
+# Скриптовые ответы живут во фронте (SupportChat.jsx). Нераспознанный вопрос
+# пробует закрыть активная нейросеть. В очередь оператора обращение попадает
+# только когда клиент явно просит связаться с оператором.
+
+@app.post("/api/chat/ask")
+def ask_chat_ai(
+    payload: ChatAskInput,
+    user: User | None = Depends(get_optional_user),
+    db: DBSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Ответ нейросети на вопрос клиента. Ключ API клиенту не передаётся."""
+    connection = get_active_ai_connection(db)
+    if connection is None:
+        raise HTTPException(
+            status_code=503,
+            detail={"message": "Нейросеть не подключена — передайте вопрос оператору"},
+        )
+    reply = request_ai_reply(
+        connection,
+        build_ai_messages(payload, user, db, connection.prompt or AI_SUPPORT_PROMPT),
+    )
+    return {"reply": reply, "source": "ai", "model": connection.model_id}
+
+
+@app.post("/api/recommend")
+def recommend_games(
+    payload: GameRecommendInput,
+    db: DBSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Подбор игр активной нейросетью под запрос клиента.
+
+    Доступно и гостям, как чат поддержки: нейросеть видит только каталог
+    и текст запроса, ключ API остаётся на сервере.
+    """
+    connection = get_active_ai_connection(db)
+    if connection is None:
+        raise HTTPException(
+            status_code=503,
+            detail={
+                "message": "Нейросеть не подключена — администратор может добавить её в панели управления"
+            },
+        )
+
+    games = db.scalars(select(Game).order_by(Game.position)).all()
+    messages: list[dict[str, str]] = [
+        {"role": "system", "content": AI_RECOMMEND_PROMPT},
+        {
+            "role": "system",
+            "content": "Каталог магазина:\n"
+            + json.dumps(build_catalog_digest(games), ensure_ascii=False),
+        },
+    ]
+    for item in payload.history[-AI_HISTORY_MAX:]:
+        messages.append({"role": item.role, "content": item.content})
+    text = payload.text.strip()
+    if payload.budget:
+        text += f"\nБюджет: до {payload.budget} руб."
+    messages.append({"role": "user", "content": text})
+
+    reply = request_ai_reply(connection, messages)
+    wanted_ids, comment = parse_ai_recommendation(reply)
+    # Идём по id в порядке рекомендации и оставляем только существующие игры
+    by_id = {game.id: game for game in games}
+    picked: list[Game] = []
+    seen: set[str] = set()
+    for game_id in wanted_ids[:AI_RECOMMEND_GAME_MAX]:
+        game = by_id.get(game_id)
+        if game is not None and game.id not in seen:
+            picked.append(game)
+            seen.add(game.id)
+    return {
+        "games": [game_to_dict(game) for game in picked],
+        "comment": comment,
+        "source": "ai",
+        "model": connection.model_id,
+    }
+
+
+@app.post("/api/chat/requests", status_code=201)
+def create_chat_request(
+    payload: ChatRequestInput,
+    response: Response,
+    user: User | None = Depends(get_optional_user),
+    db: DBSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Сообщение клиента, на которое скрипт не ответил — в очередь оператора."""
+    text = payload.text.strip()
+    if len(text) < 3:
+        raise HTTPException(
+            status_code=400,
+            detail={"message": "Опишите вопрос подробнее — минимум 3 символа", "field": "text"},
+        )
+    guest_id = (payload.guestId or "").strip() or None
+    if user is None and not guest_id:
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "message": "Не удалось определить, кому отвечать — обновите страницу",
+                "field": "text",
+            },
+        )
+
+    order_code = (payload.orderCode or "").strip().upper() or None
+    if order_code and not re.fullmatch(r"GG-\d{4,}", order_code):
+        order_code = None
+
+    # Одно открытое обращение на клиента: если он ещё раз просит оператора,
+    # не плодим дубликаты в очереди, а обновляем текст уже существующего
+    # обращения и отдаём клиенту тот же номер. Гостевое обращение (user_id
+    # пуст) подхватываем и после входа в аккаунт, но чужой аккаунт с тем же
+    # браузерным guest_id не трогаем.
+    identity = []
+    if user is not None:
+        identity.append(ChatRequest.user_id == user.id)
+    if guest_id:
+        identity.append(
+            and_(ChatRequest.user_id.is_(None), ChatRequest.guest_id == guest_id)
+        )
+    existing = (
+        db.scalars(
+            select(ChatRequest)
+            .where(ChatRequest.status == "new", or_(*identity))
+            .order_by(ChatRequest.created_at.desc())
+        ).first()
+        if identity
+        else None
+    )
+    if existing is not None:
+        changed = False
+        if existing.text.strip() != text:
+            existing.text = text
+            changed = True
+        if order_code and existing.order_code != order_code:
+            existing.order_code = order_code
+            changed = True
+        if changed:
+            existing.updated_at = utcnow()
+            db.commit()
+        response.status_code = 200
+        return {"request": chat_to_dict(existing, for_staff=False)}
+
+    # Не плодим одинаковые неотвеченные обращения от одного и того же
+    # пользователя: если он нажал «оператор» несколько раз с тем же текстом,
+    # возвращаем уже существующее обращение из очереди.
+    sender_filter = [ChatRequest.user_id == user.id] if user else [ChatRequest.guest_id == guest_id]
+    duplicate = db.scalar(
+        select(ChatRequest)
+        .where(*sender_filter, ChatRequest.status == "new", ChatRequest.text == text)
+        .order_by(ChatRequest.created_at.desc())
+    )
+    if duplicate:
+        return {"request": chat_to_dict(duplicate, for_staff=False)}
+
+    chat = ChatRequest(
+        code=unique_chat_code(db),
+        user_id=user.id if user else None,
+        guest_id=guest_id,
+        name=(user.name if user else (payload.name or "").strip()),
+        email=(user.email if user else ((payload.email or "").strip().lower() or None)),
+        text=text,
+        order_code=order_code,
+    )
+    db.add(chat)
+    db.commit()
+    return {"request": chat_to_dict(chat, for_staff=False)}
+
+
+@app.get("/api/chat/mine")
+def my_chat_requests(
+    guestId: str | None = None,
+    user: User | None = Depends(get_optional_user),
+    db: DBSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Свои обращения и ответы на них — клиент показывает их в чате."""
+    guest_id = (guestId or "").strip() or None
+    if user and guest_id:
+        # Гость написал до входа в аккаунт — после входа видит оба потока
+        query = select(ChatRequest).where(
+            or_(ChatRequest.user_id == user.id, ChatRequest.guest_id == guest_id)
+        )
+    elif user:
+        query = select(ChatRequest).where(ChatRequest.user_id == user.id)
+    elif guest_id:
+        query = select(ChatRequest).where(ChatRequest.guest_id == guest_id)
+    else:
+        return {"requests": []}
+    rows = db.scalars(query.order_by(ChatRequest.created_at)).all()
+    return {"requests": [chat_to_dict(row, for_staff=False) for row in rows]}
+
+
+@app.get("/api/chat/requests")
+def list_chat_requests(
+    user: User = Depends(require_staff),
+    db: DBSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Очередь обращений: читает вся смена, отвечают операторы и админ."""
+    rows = db.scalars(select(ChatRequest).order_by(ChatRequest.created_at.desc())).all()
+    return {"requests": [chat_to_dict(row) for row in rows]}
+
+
+@app.patch("/api/chat/requests/{code}")
+def reply_chat_request(
+    code: str,
+    payload: ChatReplyInput,
+    user: User = Depends(require_support),
+    db: DBSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Ответ оператора: клиент получит его в чате при следующем опросе."""
+    chat = db.scalar(select(ChatRequest).where(ChatRequest.code == code))
+    if chat is None:
+        raise HTTPException(status_code=404, detail={"message": "Обращение не найдено"})
+
+    reply = payload.reply.strip()
+    if payload.status == "answered" and not reply:
+        raise HTTPException(
+            status_code=400,
+            detail={"message": "Введите текст ответа", "field": "reply"},
+        )
+
+    now = utcnow()
+    chat.status = payload.status
+    if reply:
+        chat.reply_text = reply
+        chat.replied_by_id = user.id
+        chat.replied_by_name = user.name
+        chat.replied_at = now
+    chat.updated_at = now
+    db.commit()
+    return {"request": chat_to_dict(chat)}
+
+
 def seed_catalog(db: DBSession) -> None:
-    """Первичный перенос каталога из shared/catalog.json в БД (таблицы пусты)."""
-    if db.scalar(select(func.count()).select_from(Game)):
-        return
+    """Переносит каталог из shared/catalog.json в БД.
+
+    При первом запуске создаёт все игры, при следующих — добавляет новые
+    игры и подставляет обложки, если у существующей записи картинки ещё нет.
+    Правки админа и заказы не затрагиваются.
+    """
     with CATALOG_PATH.open(encoding="utf-8") as catalog_file:
         data = json.load(catalog_file)
     games = data.get("games", [])
+    existing = {game.id: game for game in db.scalars(select(Game)).all()}
+    added = 0
+    images_updated = 0
+    genres_updated = 0
+    years_updated = 0
     for position, game_data in enumerate(games):
+        game = existing.get(game_data["id"])
+        if game is not None:
+            image = game_data.get("image", "")
+            if image and not game.image:
+                game.image = image
+                images_updated += 1
+            # Игры из старой БД получили колонку genres_json пустой — один раз
+            # заполняем жанры из сида, не трогая уже заданные значения
+            seed_genres = game_data.get("genres") or (
+                [game_data["category"]] if game_data.get("category") else []
+            )
+            if seed_genres and game.genres_json.strip() in ("", "[]", "null"):
+                game.genres_json = json.dumps(seed_genres, ensure_ascii=False)
+                genres_updated += 1
+            # Год выхода из сида заполняем только если в БД он ещё не задан
+            if game.release_year is None and game_data.get("releaseYear"):
+                game.release_year = int(game_data["releaseYear"])
+                years_updated += 1
+            continue
+        category = game_data.get("category", "")
+        genres = game_data.get("genres") or ([category] if category else [])
         game = Game(
             id=game_data["id"],
             image=game_data.get("image", ""),
             title=game_data["title"],
             currency=game_data.get("currency", ""),
             emoji=game_data.get("emoji", ""),
-            category=game_data.get("category", ""),
+            category=category,
+            genres_json=json.dumps(genres, ensure_ascii=False),
+            release_year=game_data.get("releaseYear"),
             platform=game_data.get("platform", ""),
             delivery=game_data.get("delivery", ""),
             rating=game_data.get("rating", 5.0),
@@ -1209,13 +3034,216 @@ def seed_catalog(db: DBSession) -> None:
                 )
             )
         db.add(game)
-    db.commit()
-    product_count = db.scalar(select(func.count()).select_from(Product))
-    print(f"Каталог перенесён в БД: {len(games)} игр, {product_count} товаров")
+        existing[game_data["id"]] = game
+        added += 1
+    if added or images_updated or genres_updated or years_updated:
+        db.commit()
+        product_count = db.scalar(select(func.count()).select_from(Product))
+        changes = []
+        if added:
+            changes.append(f"добавлено {added} игр")
+        if images_updated:
+            changes.append(f"обложек {images_updated}")
+        if genres_updated:
+            changes.append(f"жанров у {genres_updated} игр")
+        if years_updated:
+            changes.append(f"годов выхода у {years_updated} игр")
+        print(
+            f"Каталог синхронизирован: {', '.join(changes)}; "
+            f"всего {len(existing)} игр и {product_count} товаров"
+        )
+
+
+def ensure_game_columns() -> None:
+    """Добавляет genres_json в уже существующую таблицу games (SQLite)."""
+    with engine.begin() as connection:
+        columns = {
+            row[1] for row in connection.exec_driver_sql("PRAGMA table_info(games)")
+        }
+        if "genres_json" not in columns:
+            connection.exec_driver_sql(
+                "ALTER TABLE games ADD COLUMN genres_json TEXT NOT NULL DEFAULT '[]'"
+            )
+            print("Добавлено поле genres_json в таблицу games")
+        if "created_at" not in columns:
+            connection.exec_driver_sql("ALTER TABLE games ADD COLUMN created_at DATETIME")
+            print("Добавлено поле created_at в таблицу games")
+        if "release_year" not in columns:
+            connection.exec_driver_sql("ALTER TABLE games ADD COLUMN release_year INTEGER")
+            print("Добавлено поле release_year в таблицу games")
+        if "release_status" not in columns:
+            connection.exec_driver_sql(
+                "ALTER TABLE games ADD COLUMN release_status TEXT NOT NULL DEFAULT 'released'"
+            )
+            print("Добавлено поле release_status в таблицу games")
+
+
+def ensure_ai_prompt_column() -> None:
+    """Добавляет prompt в уже существующую таблицу ai_connections (SQLite).
+
+    Base.metadata.create_all создаёт только недостающие таблицы, но не меняет
+    старые. Поэтому после обновления кода колонку добавляем отдельно.
+    """
+    with engine.begin() as connection:
+        columns = {
+            row[1]
+            for row in connection.exec_driver_sql("PRAGMA table_info(ai_connections)")
+        }
+        if "prompt" not in columns:
+            connection.exec_driver_sql(
+                "ALTER TABLE ai_connections ADD COLUMN prompt TEXT NOT NULL DEFAULT ''"
+            )
+            print("Добавлено поле prompt в таблицу ai_connections")
+
+
+def ensure_user_columns() -> None:
+    """Добавляет новые колонки в существующую таблицу users (SQLite)."""
+    with engine.begin() as connection:
+        columns = {
+            row[1] for row in connection.exec_driver_sql("PRAGMA table_info(users)")
+        }
+        if "loyalty_points" not in columns:
+            connection.exec_driver_sql(
+                "ALTER TABLE users ADD COLUMN loyalty_points INTEGER NOT NULL DEFAULT 0"
+            )
+            print("Добавлено поле loyalty_points в таблицу users")
+        if "email_verified" not in columns:
+            # Существующие аккаунты (сид и демо-клиенты) уже проверены временем:
+            # подтверждение e-mail обязательно только для новых регистраций
+            connection.exec_driver_sql(
+                "ALTER TABLE users ADD COLUMN email_verified BOOLEAN NOT NULL DEFAULT 1"
+            )
+            print("Добавлено поле email_verified в таблицу users")
+        if "totp_secret" not in columns:
+            connection.exec_driver_sql(
+                "ALTER TABLE users ADD COLUMN totp_secret VARCHAR(64)"
+            )
+            print("Добавлено поле totp_secret в таблицу users")
+        if "totp_enabled" not in columns:
+            connection.exec_driver_sql(
+                "ALTER TABLE users ADD COLUMN totp_enabled BOOLEAN NOT NULL DEFAULT 0"
+            )
+            print("Добавлено поле totp_enabled в таблицу users")
+
+
+def ensure_order_columns() -> None:
+    """Добавляет новые колонки в существующую таблицу orders (SQLite)."""
+    with engine.begin() as connection:
+        columns = {
+            row[1] for row in connection.exec_driver_sql("PRAGMA table_info(orders)")
+        }
+        if "keys_emailed_at" not in columns:
+            connection.exec_driver_sql(
+                "ALTER TABLE orders ADD COLUMN keys_emailed_at DATETIME"
+            )
+            print("Добавлено поле keys_emailed_at в таблицу orders")
+        if "loyalty_earned" not in columns:
+            connection.exec_driver_sql(
+                "ALTER TABLE orders ADD COLUMN loyalty_earned INTEGER NOT NULL DEFAULT 0"
+            )
+            print("Добавлено поле loyalty_earned в таблицу orders")
+        if "loyalty_percent" not in columns:
+            connection.exec_driver_sql(
+                "ALTER TABLE orders ADD COLUMN loyalty_percent INTEGER NOT NULL DEFAULT 0"
+            )
+            print("Добавлено поле loyalty_percent в таблицу orders")
+
+
+def ensure_reviews_schema() -> None:
+    """Приводит таблицу reviews к новой схеме (SQLite).
+
+    Отзывы для витрины могут существовать без заказа и пользователя, поэтому
+    order_id и user_id стали необязательными, а игра хранится в game_title.
+    SQLite не умеет менять NOT NULL на лету — пересобираем таблицу с переносом
+    данных.
+    """
+    with engine.begin() as connection:
+        tables = {
+            row[0]
+            for row in connection.exec_driver_sql(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            )
+        }
+        if "reviews" not in tables:
+            return
+
+        # Подбираем строки, если прошлая миграция прервалась на середине
+        if "reviews_old" in tables:
+            old_columns = {
+                row[1]
+                for row in connection.exec_driver_sql("PRAGMA table_info(reviews_old)")
+            }
+            copied = [
+                "order_id",
+                "user_id",
+                "author_name",
+                "rating",
+                "text",
+                "created_at",
+            ]
+            if "game_title" in old_columns:
+                copied.append("game_title")
+            names = ", ".join(copied)
+            connection.exec_driver_sql(
+                f"INSERT OR IGNORE INTO reviews ({names}) "
+                f"SELECT {names} FROM reviews_old"
+            )
+            connection.exec_driver_sql("DROP TABLE reviews_old")
+            tables.discard("reviews_old")
+
+        info = connection.exec_driver_sql("PRAGMA table_info(reviews)").fetchall()
+        columns = {row[1]: row for row in info}
+        order_required = columns["order_id"][3] == 1
+        user_required = columns["user_id"][3] == 1
+        if "game_title" not in columns or order_required or user_required:
+            # Индексы старой таблицы перекрывают имена новых — убираем заранее
+            connection.exec_driver_sql("DROP INDEX IF EXISTS ix_reviews_order_id")
+            connection.exec_driver_sql("DROP INDEX IF EXISTS ix_reviews_user_id")
+            connection.exec_driver_sql("ALTER TABLE reviews RENAME TO reviews_rebuild")
+            # create() создаёт и индексы, включая уникальный по order_id
+            Review.__table__.create(connection)
+            copied = [
+                "id",
+                "order_id",
+                "user_id",
+                "author_name",
+                "rating",
+                "text",
+                "created_at",
+            ]
+            if "game_title" in columns:
+                copied.append("game_title")
+            names = ", ".join(copied)
+            connection.exec_driver_sql(
+                f"INSERT INTO reviews ({names}) SELECT {names} FROM reviews_rebuild"
+            )
+            connection.exec_driver_sql("DROP TABLE reviews_rebuild")
+            print("Таблица reviews обновлена: отзывы могут быть без заказа")
+
+        # Индексы могли не создаться при прерванной миграции
+        indexes = {
+            row[0]
+            for row in connection.exec_driver_sql(
+                "SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='reviews'"
+            )
+        }
+        if "ix_reviews_order_id" not in indexes:
+            connection.exec_driver_sql(
+                "CREATE UNIQUE INDEX ix_reviews_order_id ON reviews (order_id)"
+            )
+        if "ix_reviews_user_id" not in indexes:
+            connection.exec_driver_sql(
+                "CREATE INDEX ix_reviews_user_id ON reviews (user_id)"
+            )
 
 
 def seed() -> None:
     Base.metadata.create_all(engine)
+    ensure_game_columns()
+    ensure_ai_prompt_column()
+    ensure_user_columns()
+    ensure_order_columns()
+    ensure_reviews_schema()
     with SessionLocal() as db:
         seed_catalog(db)
         if not db.scalar(select(User).limit(1)):

@@ -9,7 +9,11 @@
     "server:prod": "python -m uvicorn server.main:app --port 8000 --host 0.0.0.0 --workers 2 --timeout-keep-alive 5",
     "build": "vite build",
     "lint": "oxlint",
-    "preview": "vite preview --host 0.0.0.0"
+    "preview": "vite preview --host 0.0.0.0",
+    "test": "npm run lint && npm run test:api && npm run test:e2e",
+    "test:api": "python -m pytest",
+    "test:e2e": "playwright test",
+    "test:e2e:report": "playwright show-report"
   },
   "dependencies": {
     "react": "^19.2.8",
@@ -17,6 +21,7 @@
     "react-router-dom": "^7.18.4"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.7",
     "@vitejs/plugin-react": "^6.1.1",

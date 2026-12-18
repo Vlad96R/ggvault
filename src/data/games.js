@@ -29,22 +29,41 @@ export const productTypes = [
     icon: 'fire',
     hint: 'Буст уровней и рангов',
   },
+  {
+    id: 'key',
+    label: 'Ключи активации',
+    short: 'Ключи',
+    icon: 'key',
+    hint: 'Лицензионные ключи для Steam, Epic и консолей',
+  },
 ]
 
-export const categories = [
-  'Все игры',
-  'Battle Royale',
-  'Шутеры',
+// Жанры для фильтра каталога. У игры может быть несколько жанров (genres).
+export const genres = [
+  'RPG',
+  'Экшн',
   'MMO',
-  'MOBA',
-  'Мобильные',
-  'Песочницы',
+  'Шутеры',
+  'Приключения',
   'Стратегии',
+  'Хорроры',
+  'Выживание',
+  'Симуляторы',
+  'Гонки',
+  'Спорт',
+  'Песочницы',
+  'MOBA',
+  'Battle Royale',
   'Платформы',
+  'Мобильные',
+  'Инди',
 ]
+
+export const categories = ['Все игры', ...genres]
 
 export const games = catalog.games.map((game) => ({
   ...game,
+  genres: game.genres ?? (game.category ? [game.category] : []),
   products: game.products.map((product) => ({
     ...product,
     type: product.type ?? 'currency',

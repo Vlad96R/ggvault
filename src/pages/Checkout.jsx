@@ -34,7 +34,7 @@ export default function Checkout() {
   } = useStore()
 
   const [form, setForm] = useState({
-    nickname: user?.name ?? readProfile('ggvault.nickname'),
+    nickname: readProfile('ggvault.nickname') || user?.name || '',
     email: user?.email ?? readProfile('ggvault.email'),
     payment: 'card',
     comment: '',
@@ -51,7 +51,7 @@ export default function Checkout() {
               <Icon name="cart" size={28} />
             </span>
             <h3>Корзина пуста</h3>
-            <p>Добавьте пакет валюты, чтобы перейти к оформлению заказа.</p>
+            <p>Добавьте товар, чтобы перейти к оформлению заказа.</p>
             <div className="empty-actions">
               <Link to="/catalog" className="btn btn-primary">
                 Выбрать игру <Icon name="arrowRight" size={16} />
@@ -100,7 +100,12 @@ export default function Checkout() {
       } catch {
         /* ignore */
       }
-      pushToast(`Заказ ${order.id} создан. Валюта уже в пути!`)
+      const keyOrder = order.items?.some((item) => item.keys?.length > 0)
+      pushToast(
+        keyOrder
+          ? `Заказ ${order.id} оплачен. Ключи активации отправлены на ${order.email}`
+          : `Заказ ${order.id} создан. Цифровой товар уже в пути!`,
+      )
       navigate('/orders', { state: { orderId: order.id } })
     } catch (error) {
       pushToast(error.message, 'error')
@@ -119,8 +124,7 @@ export default function Checkout() {
           </nav>
           <span className="eyebrow">Остался один шаг</span>
           <h1>Оформление заказа</h1>
-          <p>Укажите игровой ник и e-mail — на почту придёт чек и номер заказа.</p>
-        </div>
+          <p>Укажите игровой ник и e-mail — на почту придёт чек и номер заказа.</p>        </div>
       </section>
 
       <section className="section checkout-section">
@@ -218,7 +222,7 @@ export default function Checkout() {
                   }}
                 />
                 <span>
-                  Я согласен с <a href="#rules">правилами сервиса</a> и подтверждаю, что указал
+                  Я согласен с <Link to="/faq#rules">правилами сервиса</Link> и подтверждаю, что указал
                   верный игровой ник. Товар не возвращается без уважительной причины, после
                   зачисления возврат невозможен.
                 </span>

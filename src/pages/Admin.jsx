@@ -1,14 +1,15 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Icon from '../components/Icon.jsx'
+import LiveStatus from '../components/LiveStatus.jsx'
 import {
   actionLabels,
   isFinalStatus,
   orderStatuses,
   orderStatusList,
 } from '../data/orderStatuses.js'
-import { categories, productTypes } from '../data/games.js'
-import { initialsOf, isStaffRole, staffRoles } from '../data/staff.js'
+import { genres, productTypes } from '../data/games.js'
+import { initialsOf, isStaffRole, isSupportRole, staffRoles } from '../data/staff.js'
 import {
   findReturnRejectReason,
   returnCommentMax,
@@ -31,7 +32,7 @@ import { compressScreenshot, SCREENSHOT_MAX_COUNT } from '../utils/images.js'
 const statusTabs = [{ id: 'all', label: 'Все' }, ...orderStatusList]
 
 // Формы каталога: у игры обязателен первый товар — пустая карточка в каталоге не нужна
-const gameCategories = categories.filter((category) => category !== 'Все игры')
+const gameGenres = genres
 
 const emptyProductForm = {
   gameId: '',
@@ -48,7 +49,9 @@ const emptyGameForm = {
   title: '',
   emoji: '🎮',
   currency: '',
-  category: gameCategories[0] ?? '',
+  genres: [gameGenres[0]],
+  releaseYear: '',
+  releaseStatus: 'released',
   platform: '',
   delivery: '',
   description: '',
@@ -70,6 +73,26 @@ const emptyPromoForm = {
   expiresAt: '',
 }
 
+const emptyAiForm = {
+  name: '',
+  apiKey: '',
+  baseUrl: '',
+  modelId: '',
+  prompt: '',
+  isActive: true,
+}
+
+const emptyStaffForm = {
+  name: '',
+  email: '',
+  password: '',
+  role: 'operator',
+  title: '',
+  color: '#22d3ee',
+}
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
 export default function Admin() {
   const {
     orders,
@@ -79,10 +102,28 @@ export default function Admin() {
     pushToast,
     createGame,
     createProduct,
+    countdown,
+    setCountdownConfig,
+    clearCountdownConfig,
     createPromo,
     deletePromo,
+    aiConnections,
+    createAiConnection,
+    updateAiConnection,
+    setActiveAiConnection,
+    deleteAiConnection,
+    createStaff,
+    keyStock,
+    refreshKeyStock,
+    addKeyStock,
+    deleteKeyStock,
     games,
     promos,
+    ordersSyncedAt,
+    chatRequests,
+    replyChatRequest,
+    chatFocusCode,
+    clearChatFocus,
   } = useStore()
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
@@ -105,12 +146,55 @@ export default function Admin() {
   const [gameForm, setGameForm] = useState(emptyGameForm)
   const [gameErrors, setGameErrors] = useState({})
   const [gameBusy, setGameBusy] = useState(false)
+  // Отсчёт до релиза: админ выбирает игру и дату релиза для баннера на главной
+  // Пока пользователь не менял поля, форма отражает настройки с сервера
+  const [countdownEdits, setCountdownEdits] = useState(null)
+  const [countdownError, setCountdownError] = useState('')
+  const [countdownBusy, setCountdownBusy] = useState(false)
+
+  const toLocalInput = (iso) => {
+    if (!iso) return ''
+    const date = new Date(iso)
+    const offset = date.getTimezoneOffset() * 60_000
+    return new Date(date.getTime() - offset).toISOString().slice(0, 16)
+  }
+  const savedCountdownForm = {
+    gameId: countdown?.game?.id || '',
+    releaseAt: toLocalInput(countdown?.releaseAt),
+  }
+  const countdownForm = countdownEdits ?? savedCountdownForm
+
   // Промокоды: форма создания и список со ссылками активации
   const [promoForm, setPromoForm] = useState(emptyPromoForm)
   const [promoErrors, setPromoErrors] = useState({})
   const [promoBusy, setPromoBusy] = useState(false)
   // Код, ожидающий подтверждения удаления; сбрасывается через 4 секунды
   const [promoDeleteArm, setPromoDeleteArm] = useState(null)
+  // Нейросети: подключения к API языковых моделей
+  const [aiForm, setAiForm] = useState(emptyAiForm)
+  const [aiErrors, setAiErrors] = useState({})
+  const [aiBusy, setAiBusy] = useState(false)
+  const [aiDeleteArm, setAiDeleteArm] = useState(null)
+  // Редактирование промпта у уже добавленного подключения
+  const [aiPromptEdit, setAiPromptEdit] = useState(null)
+  const [aiPromptDraft, setAiPromptDraft] = useState('')
+  // Активный раздел админки: заказы, сотрудники, товары, игры, промокоды, нейросети
+  const [adminTab, setAdminTab] = useState('orders')
+  // Сотрудники: форма добавления аккаунта оператора, исполнителя или админа
+  const [staffForm, setStaffForm] = useState(emptyStaffForm)
+  const [staffErrors, setStaffErrors] = useState({})
+  const [staffBusy, setStaffBusy] = useState(false)
+  // Пул CD-ключей по играм: исполнитель выбирает игру и вставляет ключи
+  const [keyGameId, setKeyGameId] = useState('')
+  const [keyCodesText, setKeyCodesText] = useState('')
+  const [keyError, setKeyError] = useState('')
+  const [keyBusy, setKeyBusy] = useState(false)
+  const [keyFilterGame, setKeyFilterGame] = useState('all')
+  // Чат поддержки: обращение, на которое оператор сейчас пишет ответ
+  const [chatReplyTarget, setChatReplyTarget] = useState(null)
+  const [chatReplyText, setChatReplyText] = useState('')
+  const [chatReplyError, setChatReplyError] = useState('')
+  const [chatReplyPending, setChatReplyPending] = useState(false)
 
   useEffect(() => {
     if (!promoDeleteArm) return undefined
@@ -118,11 +202,75 @@ export default function Admin() {
     return () => window.clearTimeout(timer)
   }, [promoDeleteArm])
 
+  useEffect(() => {
+    if (!aiDeleteArm) return undefined
+    const timer = window.setTimeout(() => setAiDeleteArm(null), 4000)
+    return () => window.clearTimeout(timer)
+  }, [aiDeleteArm])
+
   const selectedRejectReason = findReturnRejectReason(rejectReasonId)
   const rejectCommentRequired = Boolean(selectedRejectReason?.commentRequired)
 
   const isAdmin = user?.role === 'admin'
   const isBooster = user?.role === 'booster'
+  // Пул ключей доступен исполнителю и администратору — читаем при входе
+  useEffect(() => {
+    if (!isAdmin && !isBooster) return
+    refreshKeyStock().catch(() => {})
+  }, [isAdmin, isBooster, refreshKeyStock])
+  // Отвечают операторы и администратор; исполнитель получает уведомление
+  // о новом сообщении (ChatAlerts), но очередь в центре заказов ему не нужна
+  const isSupport = isSupportRole(user?.role)
+
+  // Очередь чата: неотвеченные сверху, дальше — по времени создания
+  const chatQueue = useMemo(() => {
+    const rank = (entry) => (entry.status === 'new' ? 0 : 1)
+    return [...chatRequests].sort(
+      (a, b) => rank(a) - rank(b) || new Date(b.createdAt) - new Date(a.createdAt),
+    )
+  }, [chatRequests])
+  const chatWaiting = chatRequests.filter((entry) => entry.status === 'new').length
+
+  // Переход из окна уведомлений (ChatAlerts): сразу открываем форму ответа
+  // на это обращение и прокручиваем панель чата в поле зрения. Сама панель
+  // закреплена в центре заказов — перетаскивать можно только маленькое окно
+  // уведомлений.
+  const chatPanelRef = useRef(null)
+  const activeChatCode = chatReplyTarget ?? chatFocusCode
+  useEffect(() => {
+    if (!activeChatCode) return
+    chatPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }, [activeChatCode])
+
+  const openChatReply = (entry) => {
+    setChatReplyTarget(entry.id)
+    setChatReplyText('')
+    setChatReplyError('')
+  }
+
+  const resetChatReply = () => {
+    setChatReplyTarget(null)
+    setChatReplyText('')
+    setChatReplyError('')
+    // фокус из окна уведомлений снимаем вместе с формой, иначе она откроется снова
+    clearChatFocus()
+  }
+
+  const submitChatReply = (entry) => {
+    const reply = chatReplyText.trim()
+    if (!reply) {
+      setChatReplyError('Введите текст ответа')
+      return
+    }
+    setChatReplyPending(true)
+    replyChatRequest(entry.id, { reply, status: 'answered' })
+      .then(() => {
+        resetChatReply()
+        pushToast(`Ответ по обращению ${entry.id} отправлен клиенту`)
+      })
+      .catch((error) => setChatReplyError(error.message))
+      .finally(() => setChatReplyPending(false))
+  }
 
   const counts = useMemo(() => {
     const next = {
@@ -199,6 +347,12 @@ export default function Admin() {
         .sort((a, b) => new Date(b.at) - new Date(a.at))
         .slice(0, 9),
     [orders],
+  )
+
+  // Игры, у которых есть товар-ключ: для них исполнитель загружает ключи
+  const keyGames = useMemo(
+    () => games.filter((game) => game.products?.some((product) => product.type === 'key')),
+    [games],
   )
 
   if (!user || !isStaffRole(user.role)) return null
@@ -324,6 +478,16 @@ export default function Admin() {
     setGameErrors((prev) => ({ ...prev, [field]: undefined }))
   }
 
+  const toggleGameGenre = (genre) => {
+    setGameForm((prev) => ({
+      ...prev,
+      genres: prev.genres.includes(genre)
+        ? prev.genres.filter((item) => item !== genre)
+        : [...prev.genres, genre],
+    }))
+    setGameErrors((prev) => ({ ...prev, genres: undefined }))
+  }
+
   const validatePrice = (value) => Number.isInteger(Number(value)) && Number(value) > 0
 
   const productPayload = (form) => ({
@@ -379,6 +543,13 @@ export default function Admin() {
     const next = {}
     if (!form.title.trim()) next.title = 'Укажите название игры'
     if (!form.currency.trim()) next.currency = 'Укажите название валюты'
+    if (!form.genres.length) next.genres = 'Выберите хотя бы один жанр'
+    if (form.releaseYear.trim()) {
+      const year = Number(form.releaseYear)
+      if (!Number.isInteger(year) || year < 1970 || year > 2100) {
+        next.releaseYear = 'Год выхода — целое число от 1970 до 2100'
+      }
+    }
     if (form.firstType === 'currency') {
       if (!validatePrice(form.firstAmount)) {
         next.firstAmount = 'Количество — целое число больше нуля'
@@ -404,7 +575,10 @@ export default function Admin() {
         title: gameForm.title.trim(),
         emoji: gameForm.emoji.trim() || '🎮',
         currency: gameForm.currency.trim(),
-        category: gameForm.category,
+        category: gameForm.genres[0],
+        genres: gameForm.genres,
+        ...(gameForm.releaseYear.trim() ? { releaseYear: Number(gameForm.releaseYear) } : {}),
+        releaseStatus: gameForm.releaseStatus,
         ...(gameForm.platform.trim() ? { platform: gameForm.platform.trim() } : {}),
         ...(gameForm.delivery.trim() ? { delivery: gameForm.delivery.trim() } : {}),
         description: gameForm.description.trim(),
@@ -431,6 +605,49 @@ export default function Admin() {
       pushToast(error.message, 'error')
     } finally {
       setGameBusy(false)
+    }
+  }
+
+  // ---------- Отсчёт до релиза ----------
+
+  const updateCountdownField = (field, value) => {
+    setCountdownEdits((prev) => ({ ...(prev ?? savedCountdownForm), [field]: value }))
+    setCountdownError('')
+  }
+
+  const saveCountdown = async (event) => {
+    event.preventDefault()
+    if (!countdownForm.gameId || !countdownForm.releaseAt) {
+      setCountdownError('Выберите игру и дату релиза')
+      return
+    }
+    setCountdownBusy(true)
+    try {
+      await setCountdownConfig({
+        gameId: countdownForm.gameId,
+        releaseAt: new Date(countdownForm.releaseAt).toISOString(),
+      })
+      pushToast('Баннер отсчёта обновлён')
+      setCountdownEdits(null)
+      setCountdownError('')
+    } catch (error) {
+      setCountdownError(error.message)
+      pushToast(error.message, 'error')
+    } finally {
+      setCountdownBusy(false)
+    }
+  }
+
+  const removeCountdown = async () => {
+    setCountdownBusy(true)
+    try {
+      await clearCountdownConfig()
+      setCountdownEdits(null)
+      pushToast('Баннер отсчёта убран с главной')
+    } catch (error) {
+      pushToast(error.message, 'error')
+    } finally {
+      setCountdownBusy(false)
     }
   }
 
@@ -521,13 +738,208 @@ export default function Admin() {
     setPromoBusy(true)
     try {
       await deletePromo(code)
-      pushToast(`Промокод ${code} удалён`, 'error')
+      pushToast(`Промокод ${code} удалён`)
     } catch (error) {
       pushToast(error.message, 'error')
     } finally {
       setPromoBusy(false)
       setPromoDeleteArm(null)
     }
+  }
+
+  // ---------- Нейросети ----------
+
+  const updateAiField = (field, value) => {
+    setAiForm((prev) => ({ ...prev, [field]: value }))
+    setAiErrors((prev) => ({ ...prev, [field]: undefined }))
+  }
+
+  const isHttpUrl = (value) => {
+    try {
+      const url = new URL(value)
+      return url.protocol === 'http:' || url.protocol === 'https:'
+    } catch {
+      return false
+    }
+  }
+
+  const validateAiForm = (form) => {
+    const next = {}
+    if (!form.apiKey.trim()) next.apiKey = 'Укажите API-ключ'
+    if (!form.baseUrl.trim()) {
+      next.baseUrl = 'Укажите базовый адрес API'
+    } else if (!isHttpUrl(form.baseUrl.trim())) {
+      next.baseUrl = 'Адрес должен начинаться с http:// или https://'
+    }
+    if (!form.modelId.trim()) {
+      next.modelId = 'Укажите id модели'
+    } else if (/\s/.test(form.modelId.trim())) {
+      next.modelId = 'id модели не должен содержать пробелов'
+    }
+    return next
+  }
+
+  const submitAi = async (event) => {
+    event.preventDefault()
+    const next = validateAiForm(aiForm)
+    if (Object.values(next).some(Boolean)) {
+      setAiErrors(next)
+      pushToast('Проверьте заполнение формы', 'error')
+      return
+    }
+    setAiBusy(true)
+    try {
+      const connection = await createAiConnection({
+        name: aiForm.name.trim(),
+        apiKey: aiForm.apiKey.trim(),
+        baseUrl: aiForm.baseUrl.trim().replace(/\/+$/, ''),
+        modelId: aiForm.modelId.trim(),
+        prompt: aiForm.prompt.trim(),
+        isActive: aiForm.isActive,
+      })
+      pushToast(`Нейросеть «${connection.name}» добавлена`)
+      setAiForm(emptyAiForm)
+      setAiErrors({})
+    } catch (error) {
+      pushToast(error.message, 'error')
+    } finally {
+      setAiBusy(false)
+    }
+  }
+
+  const openAiPrompt = (connection) => {
+    setAiPromptEdit(connection.id)
+    setAiPromptDraft(connection.prompt ?? '')
+  }
+
+  const cancelAiPrompt = () => {
+    setAiPromptEdit(null)
+    setAiPromptDraft('')
+  }
+
+  const saveAiPrompt = async (connection) => {
+    setAiBusy(true)
+    try {
+      await updateAiConnection(connection.id, { prompt: aiPromptDraft.trim() })
+      pushToast(`Промпт для «${connection.name}» сохранён`)
+      cancelAiPrompt()
+    } catch (error) {
+      pushToast(error.message, 'error')
+    } finally {
+      setAiBusy(false)
+    }
+  }
+
+  const activateAi = async (connection) => {
+    setAiBusy(true)
+    try {
+      await setActiveAiConnection(connection.id)
+      pushToast(`Активная нейросеть: ${connection.name}`)
+    } catch (error) {
+      pushToast(error.message, 'error')
+    } finally {
+      setAiBusy(false)
+    }
+  }
+
+  const removeAi = async (connection) => {
+    setAiBusy(true)
+    try {
+      await deleteAiConnection(connection.id)
+      pushToast(`Нейросеть «${connection.name}» удалена`)
+    } catch (error) {
+      pushToast(error.message, 'error')
+    } finally {
+      setAiBusy(false)
+      setAiDeleteArm(null)
+    }
+  }
+
+  const updateStaffField = (field, value) => {
+    setStaffForm((prev) => ({ ...prev, [field]: value }))
+    setStaffErrors((prev) => ({ ...prev, [field]: undefined }))
+  }
+
+  const validateStaffForm = (form) => {
+    const next = {}
+    if (!form.name.trim()) next.name = 'Укажите имя и фамилию'
+    if (!form.email.trim()) {
+      next.email = 'Укажите e-mail'
+    } else if (!EMAIL_RE.test(form.email.trim())) {
+      next.email = 'Введите корректный e-mail'
+    }
+    if (!form.password) {
+      next.password = 'Укажите пароль'
+    } else if (form.password.length < 8) {
+      next.password = 'Пароль — минимум 8 символов'
+    }
+    if (!staffRoles[form.role]) next.role = 'Выберите роль'
+    return next
+  }
+
+  const submitStaff = async (event) => {
+    event.preventDefault()
+    const next = validateStaffForm(staffForm)
+    if (Object.values(next).some(Boolean)) {
+      setStaffErrors(next)
+      pushToast('Проверьте заполнение формы', 'error')
+      return
+    }
+    setStaffBusy(true)
+    try {
+      const member = await createStaff({
+        name: staffForm.name.trim(),
+        email: staffForm.email.trim().toLowerCase(),
+        password: staffForm.password,
+        role: staffForm.role,
+        title: staffForm.title.trim(),
+        color: staffForm.color,
+      })
+      pushToast(`${member.name} добавлен(а) в команду · ${staffRoles[member.role]}`)
+      setStaffForm((prev) => ({ ...emptyStaffForm, role: prev.role }))
+      setStaffErrors({})
+    } catch (error) {
+      pushToast(error.message, 'error')
+      if (error.field) setStaffErrors({ [error.field]: error.message })
+    } finally {
+      setStaffBusy(false)
+    }
+  }
+
+  // Пул ключей: исполнитель выбирает игру и вставляет ключи (по одному в строке)
+  const submitKeyStock = async (event) => {
+    event.preventDefault()
+    if (!keyGameId) {
+      setKeyError('Выберите игру')
+      return
+    }
+    if (!keyCodesText.trim()) {
+      setKeyError('Вставьте ключи — по одному в строке')
+      return
+    }
+    setKeyError('')
+    setKeyBusy(true)
+    try {
+      const result = await addKeyStock({ gameId: keyGameId, codes: keyCodesText })
+      const skipped = result.skipped?.length ?? 0
+      pushToast(
+        skipped > 0
+          ? `Добавлено ключей: ${result.added}, пропущено дублей и ошибок: ${skipped}`
+          : `Добавлено ключей: ${result.added}`,
+      )
+      setKeyCodesText('')
+      setKeyFilterGame(keyGameId)
+    } catch (error) {
+      setKeyError(error.message)
+    } finally {
+      setKeyBusy(false)
+    }
+  }
+
+  const removeStockKey = (entry) => {
+    deleteKeyStock(entry.id)
+      .then(() => pushToast(`Ключ ${entry.code} удалён из пула`))
+      .catch((error) => pushToast(error.message, 'error'))
   }
 
   const openRejectForm = (order) => {
@@ -617,6 +1029,45 @@ export default function Admin() {
     },
   ]
 
+  // Игры, у которых есть товар-ключ: для них исполнитель загружает ключи
+  const visibleStock = keyStock.filter(
+    (entry) => keyFilterGame === 'all' || entry.gameId === keyFilterGame,
+  )
+
+  // Вкладки админки: каждая группа управления вынесена в отдельный раздел
+  const adminTabs = [
+    {
+      id: 'orders',
+      label: 'Заказы',
+      icon: 'clock',
+      badge: counts.processing + counts.return_requested,
+    },
+    { id: 'staff', label: 'Сотрудники', icon: 'user', badge: staff.length },
+    { id: 'products', label: 'Товары', icon: 'cart' },
+    { id: 'games', label: 'Игры', icon: 'gift', badge: games.length },
+    {
+      id: 'promos',
+      label: 'Промокоды',
+      icon: 'bolt',
+      badge: Object.keys(promos).length,
+    },
+    { id: 'ai', label: 'Нейросети', icon: 'sparkles', badge: aiConnections.length },
+    {
+      id: 'keys',
+      label: 'Ключи',
+      icon: 'key',
+      badge: keyStock.filter((entry) => entry.status === 'available').length,
+    },
+  ]
+  // Исполнитель видит очередь прокачки и пул ключей, оператор — только заказы
+  const keysTab = adminTabs.find((tab) => tab.id === 'keys')
+  const visibleTabs = isAdmin
+    ? adminTabs
+    : isBooster
+      ? [{ id: 'orders', label: 'Прокачка', icon: 'fire' }, keysTab]
+      : []
+  const hasTabs = visibleTabs.length > 0
+
   return (
     <div className="page admin-page">
       <section className="page-head admin-head">
@@ -642,6 +1093,7 @@ export default function Admin() {
             <span className="admin-identity-text">
               Вы вошли как <b>{user.name}</b> · {user.email}
             </span>
+            <LiveStatus syncedAt={ordersSyncedAt} label="Очередь обновляется автоматически" />
             <span className="admin-live">
               <span className="admin-live-dot" aria-hidden="true" /> Смена активна
             </span>
@@ -651,6 +1103,37 @@ export default function Admin() {
 
       <section className="section admin-section">
         <div className="container">
+          {hasTabs && (
+            <div
+              className="type-tabs admin-tabs"
+              role="tablist"
+              aria-label="Разделы админки"
+            >
+              {visibleTabs.map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  id={`admin-tab-${tab.id}`}
+                  aria-selected={adminTab === tab.id}
+                  aria-controls={`admin-panel-${tab.id}`}
+                  className={`type-tab${adminTab === tab.id ? ' active' : ''}`}
+                  onClick={() => setAdminTab(tab.id)}
+                >
+                  <Icon name={tab.icon} size={15} />
+                  {tab.label}
+                  {tab.badge > 0 && <span>{tab.badge}</span>}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {adminTab === 'orders' && (
+            <div
+              id={hasTabs ? 'admin-panel-orders' : undefined}
+              role={hasTabs ? 'tabpanel' : undefined}
+              aria-labelledby={hasTabs ? 'admin-tab-orders' : undefined}
+            >
           <div className="admin-stats">
             {stats.map((stat) => (
               <article className={`admin-stat tone-${stat.tone}`} key={stat.id}>
@@ -1214,6 +1697,135 @@ export default function Admin() {
             </div>
 
             <aside className="admin-side">
+              {isSupport && (
+                <div className="panel admin-side-panel admin-chat-panel" ref={chatPanelRef}>
+                  <div className="panel-head compact">
+                    <div>
+                      <h2>Обращения из чата</h2>
+                      <p className="muted">
+                        {chatWaiting > 0
+                          ? `${chatWaiting} ждут ответа · всего ${chatRequests.length}`
+                          : chatRequests.length > 0
+                            ? `Всего ${chatRequests.length}, все отвечены`
+                            : 'Сюда попадают только вопросы, которые скрипт не понял'}
+                      </p>
+                    </div>
+                    <div className="admin-chat-head-actions">
+                      <span className={`step-chip${chatWaiting > 0 ? ' is-waiting' : ''}`}>
+                        {chatWaiting > 0 ? chatWaiting : 'ок'}
+                      </span>
+                    </div>
+                  </div>
+
+                  {chatQueue.length === 0 ? (
+                    <p className="admin-chat-empty">
+                      <Icon name="headset" size={15} /> Новых вопросов нет — клиенты
+                      пока не просили связаться с оператором.
+                    </p>
+                  ) : (
+                    <ul className="admin-chat-list">
+                      {chatQueue.map((entry) => {
+                        const isOpen = activeChatCode === entry.id
+                        return (
+                          <li
+                            className={`admin-chat-item${
+                              entry.status === 'new' ? ' is-new' : ''
+                            }`}
+                            key={entry.id}
+                          >
+                            <div className="admin-chat-head">
+                              <b>{entry.name || 'Гость'}</b>
+                              <span className="admin-chat-code">{entry.id}</span>
+                              <time>{formatDate(entry.createdAt)}</time>
+                            </div>
+                            {entry.email && <small className="admin-chat-mail">{entry.email}</small>}
+                            <p className="admin-chat-text">{entry.text}</p>
+                            {entry.orderCode && (
+                              <small className="admin-chat-order">
+                                <Icon name="gift" size={12} /> {entry.orderCode}
+                              </small>
+                            )}
+
+                            {entry.reply && !isOpen && (
+                              <div className="admin-chat-reply">
+                                <b>
+                                  <Icon name="check" size={12} /> Ответ{' '}
+                                  {entry.repliedBy ?? 'оператора'}
+                                </b>
+                                <p>{entry.reply}</p>
+                              </div>
+                            )}
+
+                            {isOpen ? (
+                              <form
+                                className="admin-chat-form"
+                                onSubmit={(event) => {
+                                  event.preventDefault()
+                                  submitChatReply(entry)
+                                }}
+                              >
+                                <textarea
+                                  value={chatReplyText}
+                                  onChange={(event) => {
+                                    setChatReplyText(event.target.value)
+                                    setChatReplyError('')
+                                  }}
+                                  rows={3}
+                                  maxLength={1000}
+                                  placeholder="Ответ клиенту — придёт в чат на сайте"
+                                  aria-label={`Ответ на обращение ${entry.id}`}
+                                  aria-invalid={Boolean(chatReplyError)}
+                                  disabled={chatReplyPending}
+                                  autoFocus
+                                />
+                                {chatReplyError && (
+                                  <small className="admin-chat-error">{chatReplyError}</small>
+                                )}
+                                <div className="admin-chat-actions">
+                                  <button
+                                    type="button"
+                                    className="btn btn-ghost btn-sm"
+                                    onClick={resetChatReply}
+                                    disabled={chatReplyPending}
+                                  >
+                                    Отмена
+                                  </button>
+                                  <button
+                                    type="submit"
+                                    className="btn btn-primary btn-sm"
+                                    disabled={chatReplyPending || !chatReplyText.trim()}
+                                  >
+                                    {chatReplyPending ? 'Отправляем…' : 'Отправить ответ'}
+                                  </button>
+                                </div>
+                              </form>
+                            ) : (
+                              <div className="admin-chat-actions">
+                                <button
+                                  type="button"
+                                  className="btn btn-ghost btn-sm"
+                                  onClick={() => openChatReply(entry)}
+                                >
+                                  <Icon name="send" size={13} />{' '}
+                                  {entry.reply ? 'Ответить снова' : 'Ответить'}
+                                </button>
+                                <span
+                                  className={`admin-chat-status${
+                                    entry.status === 'new' ? ' is-new' : ''
+                                  }`}
+                                >
+                                  {entry.status === 'new' ? 'Ждёт ответа' : 'Отвечено'}
+                                </span>
+                              </div>
+                            )}
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  )}
+                </div>
+              )}
+
               <div className="panel admin-side-panel">
                 <div className="panel-head compact">
                   <div>
@@ -1303,20 +1915,312 @@ export default function Admin() {
               </div>
             </aside>
           </div>
+            </div>
+          )}
 
-          {isAdmin && (
-            <section className="panel admin-catalog-panel">
+          {(isAdmin || isBooster) && adminTab === 'keys' && (
+            <section
+              className="panel admin-catalog-panel admin-tab-panel"
+              id="admin-panel-keys"
+              role="tabpanel"
+              aria-labelledby="admin-tab-keys"
+            >
               <div className="panel-head compact">
                 <div>
-                  <h2>Каталог</h2>
+                  <h2>Пул CD-ключей</h2>
                   <p className="muted">
-                    Новые игры и товары сохраняются в общий каталог и сразу видны клиентам
+                    Загруженные ключи автоматически уходят покупателям при заказе ключа
+                    этой игры — оператор не нужен
+                  </p>
+                </div>
+                <span className="step-chip">
+                  {keyStock.filter((entry) => entry.status === 'available').length} свободно
+                </span>
+              </div>
+
+              <div className="admin-catalog-grid">
+                <form className="admin-catalog-form" onSubmit={submitKeyStock} noValidate>
+                  <h3>Загрузить ключи</h3>
+                  <label className="field">
+                    <span>Игра *</span>
+                    <select
+                      className="admin-select"
+                      value={keyGameId}
+                      onChange={(event) => {
+                        setKeyGameId(event.target.value)
+                        setKeyError('')
+                      }}
+                    >
+                      <option value="">Выберите игру…</option>
+                      {keyGames.map((game) => (
+                        <option key={game.id} value={game.id}>
+                          {game.title}
+                        </option>
+                      ))}
+                    </select>
+                    <small>Показаны игры, где продаётся ключ активации</small>
+                  </label>
+
+                  <label className={`field${keyError ? ' has-error' : ''}`}>
+                    <span>Ключи *</span>
+                    <textarea
+                      rows={7}
+                      value={keyCodesText}
+                      onChange={(event) => {
+                        setKeyCodesText(event.target.value)
+                        setKeyError('')
+                      }}
+                      placeholder={'STEAM-XXXXX-XXXXX\nSTEAM-YYYYY-YYYYY'}
+                      maxLength={50000}
+                      disabled={keyBusy}
+                    />
+                    {keyError ? (
+                      <small className="field-error">{keyError}</small>
+                    ) : (
+                      <small>
+                        По одному ключу в строке или через запятую. Дубли и уже
+                        выданные ключи пропускаются.
+                      </small>
+                    )}
+                  </label>
+
+                  <button type="submit" className="btn btn-primary" disabled={keyBusy}>
+                    <Icon name="key" size={16} />
+                    {keyBusy ? 'Загружаем…' : 'Добавить ключи'}
+                  </button>
+                </form>
+
+                <div className="admin-stock-list">
+                  <h3>Ключи в пуле ({visibleStock.length})</h3>
+                  <label className="field">
+                    <span>Фильтр по игре</span>
+                    <select
+                      className="admin-select"
+                      value={keyFilterGame}
+                      onChange={(event) => setKeyFilterGame(event.target.value)}
+                    >
+                      <option value="all">Все игры</option>
+                      {keyGames.map((game) => (
+                        <option key={game.id} value={game.id}>
+                          {game.title}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  {visibleStock.length === 0 ? (
+                    <p className="muted">
+                      Ключей пока нет — выберите игру и вставьте набор слева.
+                    </p>
+                  ) : (
+                    <ul className="admin-stock-keys">
+                      {visibleStock.map((entry) => (
+                        <li
+                          className={`admin-stock-key is-${entry.status}`}
+                          key={entry.id}
+                        >
+                          <div>
+                            <code className="order-key">{entry.code}</code>
+                            <small>
+                              {entry.gameTitle} ·{' '}
+                              {entry.status === 'available'
+                                ? 'свободен'
+                                : `выдан по заказу ${entry.orderId}`}
+                              {entry.addedBy ? ` · загрузил ${entry.addedBy}` : ''}
+                            </small>
+                          </div>
+                          {entry.status === 'available' && (
+                            <button
+                              type="button"
+                              className="btn btn-ghost btn-sm"
+                              onClick={() => removeStockKey(entry)}
+                            >
+                              Удалить
+                            </button>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
+            </section>
+          )}
+
+          {isAdmin && adminTab === 'staff' && (
+            <section
+              className="panel admin-catalog-panel admin-tab-panel"
+              id="admin-panel-staff"
+              role="tabpanel"
+              aria-labelledby="admin-tab-staff"
+            >
+              <div className="panel-head compact">
+                <div>
+                  <h2>Сотрудники</h2>
+                  <p className="muted">
+                    Новый аккаунт сразу сможет войти в центр заказов со своей почтой и паролем
                   </p>
                 </div>
                 <span className="step-chip">Admin</span>
               </div>
 
               <div className="admin-catalog-grid">
+                <form className="admin-catalog-form" onSubmit={submitStaff} noValidate>
+                  <h3>Новый сотрудник</h3>
+                  <div className="form-grid">
+                    <label className={`field${staffErrors.name ? ' has-error' : ''}`}>
+                      <span>Имя и фамилия *</span>
+                      <input
+                        value={staffForm.name}
+                        onChange={(event) => updateStaffField('name', event.target.value)}
+                        placeholder="Иван Петров"
+                        maxLength={120}
+                        autoComplete="off"
+                      />
+                      {staffErrors.name ? (
+                        <small className="field-error">{staffErrors.name}</small>
+                      ) : null}
+                    </label>
+
+                    <label className={`field${staffErrors.email ? ' has-error' : ''}`}>
+                      <span>E-mail *</span>
+                      <input
+                        type="email"
+                        value={staffForm.email}
+                        onChange={(event) => updateStaffField('email', event.target.value)}
+                        placeholder="ivan@ggvault.ru"
+                        maxLength={180}
+                        autoComplete="off"
+                      />
+                      {staffErrors.email ? (
+                        <small className="field-error">{staffErrors.email}</small>
+                      ) : (
+                        <small>По этой почте сотрудник будет входить в систему</small>
+                      )}
+                    </label>
+
+                    <label className={`field${staffErrors.password ? ' has-error' : ''}`}>
+                      <span>Пароль *</span>
+                      <input
+                        type="password"
+                        value={staffForm.password}
+                        onChange={(event) => updateStaffField('password', event.target.value)}
+                        placeholder="Минимум 8 символов"
+                        maxLength={128}
+                        autoComplete="new-password"
+                      />
+                      {staffErrors.password ? (
+                        <small className="field-error">{staffErrors.password}</small>
+                      ) : (
+                        <small>Передайте пароль сотруднику — он понадобится для входа</small>
+                      )}
+                    </label>
+
+                    <label className={`field${staffErrors.role ? ' has-error' : ''}`}>
+                      <span>Роль *</span>
+                      <select
+                        className="admin-select"
+                        value={staffForm.role}
+                        onChange={(event) => updateStaffField('role', event.target.value)}
+                      >
+                        {Object.entries(staffRoles).map(([value, label]) => (
+                          <option key={value} value={value}>
+                            {label}
+                          </option>
+                        ))}
+                      </select>
+                      {staffErrors.role ? (
+                        <small className="field-error">{staffErrors.role}</small>
+                      ) : (
+                        <small>Оператор отвечает в чате, исполнитель берёт прокачку</small>
+                      )}
+                    </label>
+
+                    <label className="field">
+                      <span>Должность</span>
+                      <input
+                        value={staffForm.title}
+                        onChange={(event) => updateStaffField('title', event.target.value)}
+                        placeholder="Оператор поддержки"
+                        maxLength={120}
+                        autoComplete="off"
+                      />
+                      <small>Необязательно — показывается в карточке сотрудника</small>
+                    </label>
+
+                    <div className="field">
+                      <span>Цвет аватара</span>
+                      <div className="admin-color-row">
+                        <input
+                          type="color"
+                          value={staffForm.color}
+                          onChange={(event) => updateStaffField('color', event.target.value)}
+                          aria-label="Цвет аватара сотрудника"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <button type="submit" className="btn btn-primary" disabled={staffBusy}>
+                    <Icon name="plus" size={16} />{' '}
+                    {staffBusy ? 'Добавляем…' : 'Добавить сотрудника'}
+                  </button>
+                </form>
+
+                <div className="admin-catalog-form">
+                  <h3>Команда ({staff.length})</h3>
+                  {staff.length > 0 ? (
+                    <div className="admin-team">
+                      {staff.map((member) => (
+                        <div className="admin-member" key={member.id}>
+                          <span
+                            className="admin-avatar"
+                            style={{ '--member-color': member.color }}
+                            aria-hidden="true"
+                          >
+                            {initialsOf(member.name)}
+                          </span>
+                          <div className="admin-member-meta">
+                            <b>
+                              {member.name}
+                              {member.id === user.id && <span className="admin-you">вы</span>}
+                            </b>
+                            <small>{member.email}</small>
+                          </div>
+                          <span className="step-chip">{staffRoles[member.role]}</span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="admin-empty-note">Сотрудников пока нет.</p>
+                  )}
+                  <p className="admin-promo-note">
+                    Роль «Администратор» даёт доступ к этому разделу, товарам, промокодам и
+                    настройке нейросетей.
+                  </p>
+                </div>
+              </div>
+            </section>
+          )}
+
+          {isAdmin && adminTab === 'products' && (
+            <section
+              className="panel admin-catalog-panel admin-tab-panel"
+              id="admin-panel-products"
+              role="tabpanel"
+              aria-labelledby="admin-tab-products"
+            >
+              <div className="panel-head compact">
+                <div>
+                  <h2>Товары</h2>
+                  <p className="muted">
+                    Новый товар сразу появится на странице выбранной игры
+                  </p>
+                </div>
+                <span className="step-chip">Admin</span>
+              </div>
+
+              <div className="admin-catalog-grid admin-catalog-grid-single">
                 <form className="admin-catalog-form" onSubmit={submitProduct} noValidate>
                   <h3>Новый товар</h3>
                   <div className="form-grid">
@@ -1396,7 +2300,9 @@ export default function Admin() {
                               ? 'Подписка на 1 месяц'
                               : productForm.type === 'skin'
                                 ? 'Набор «Кибер-самурай»'
-                                : 'Прокачка до 30 уровня'
+                                : productForm.type === 'key'
+                                  ? 'Ключ активации Steam'
+                                  : 'Прокачка до 30 уровня'
                           }
                         />
                         {productErrors.label ? (
@@ -1451,7 +2357,28 @@ export default function Admin() {
                     <Icon name="plus" size={16} /> {productBusy ? 'Добавляем…' : 'Добавить товар'}
                   </button>
                 </form>
+              </div>
+            </section>
+          )}
 
+          {isAdmin && adminTab === 'games' && (
+            <section
+              className="panel admin-catalog-panel admin-tab-panel"
+              id="admin-panel-games"
+              role="tabpanel"
+              aria-labelledby="admin-tab-games"
+            >
+              <div className="panel-head compact">
+                <div>
+                  <h2>Игры</h2>
+                  <p className="muted">
+                    Новая игра и её первый товар появятся в общем каталоге
+                  </p>
+                </div>
+                <span className="step-chip">Admin</span>
+              </div>
+
+              <div className="admin-catalog-grid admin-catalog-grid-single">
                 <form className="admin-catalog-form" onSubmit={submitGame} noValidate>
                   <h3>Новая игра</h3>
                   <div className="form-grid">
@@ -1488,19 +2415,58 @@ export default function Admin() {
                       ) : null}
                     </label>
 
+                    <div className={`field${gameErrors.genres ? ' has-error' : ''}`}>
+                      <span>Жанры *</span>
+                      <div className="admin-genre-options" role="group" aria-label="Жанры игры">
+                        {gameGenres.map((genre) => {
+                          const active = gameForm.genres.includes(genre)
+                          return (
+                            <button
+                              key={genre}
+                              type="button"
+                              aria-pressed={active}
+                              className={`admin-genre-option${active ? ' active' : ''}`}
+                              onClick={() => toggleGameGenre(genre)}
+                            >
+                              {genre}
+                            </button>
+                          )
+                        })}
+                      </div>
+                      {gameErrors.genres ? (
+                        <small className="field-error">{gameErrors.genres}</small>
+                      ) : (
+                        <small>Можно выбрать несколько — по ним работает фильтр каталога</small>
+                      )}
+                    </div>
+
+                    <label className={`field${gameErrors.releaseYear ? ' has-error' : ''}`}>
+                      <span>Год выхода</span>
+                      <input
+                        type="number"
+                        min="1970"
+                        max="2100"
+                        value={gameForm.releaseYear}
+                        onChange={(event) => updateGameField('releaseYear', event.target.value)}
+                        placeholder="2025"
+                      />
+                      {gameErrors.releaseYear ? (
+                        <small className="field-error">{gameErrors.releaseYear}</small>
+                      ) : null}
+                    </label>
+
                     <label className="field">
-                      <span>Категория</span>
-                      <select
-                        className="admin-select"
-                        value={gameForm.category}
-                        onChange={(event) => updateGameField('category', event.target.value)}
-                      >
-                        {gameCategories.map((category) => (
-                          <option key={category} value={category}>
-                            {category}
-                          </option>
-                        ))}
-                      </select>
+                      <span>Статус релиза</span>
+                      <div className="select-wrap">
+                        <select
+                          value={gameForm.releaseStatus}
+                          onChange={(event) => updateGameField('releaseStatus', event.target.value)}
+                        >
+                          <option value="released">Игра вышла</option>
+                          <option value="preorder">Предзаказ — ещё не вышла</option>
+                        </select>
+                      </div>
+                      <small>У предзаказа на карточках и странице будет бейдж «Предзаказ»</small>
                     </label>
 
                     <label className="field">
@@ -1623,11 +2589,70 @@ export default function Admin() {
                   </button>
                 </form>
               </div>
+
+              <form
+                className="admin-catalog-form countdown-admin-form"
+                onSubmit={saveCountdown}
+                noValidate
+              >
+                <h3>Отсчёт до релиза на главной</h3>
+                <p className="muted">
+                  Выберите игру из каталога и дату релиза — на главной появится баннер с живым
+                  таймером.
+                </p>
+                <div className="form-grid">
+                  <label className="field">
+                    <span>Игра для баннера *</span>
+                    <select
+                      className="admin-select"
+                      value={countdownForm.gameId}
+                      onChange={(event) => updateCountdownField('gameId', event.target.value)}
+                    >
+                      <option value="">— выберите игру —</option>
+                      {games.map((game) => (
+                        <option key={game.id} value={game.id}>
+                          {game.title}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label className="field">
+                    <span>Дата и время релиза *</span>
+                    <input
+                      type="datetime-local"
+                      value={countdownForm.releaseAt}
+                      onChange={(event) => updateCountdownField('releaseAt', event.target.value)}
+                    />
+                    <small>Время указывается в вашем часовом поясе</small>
+                  </label>
+                </div>
+                {countdownError ? <small className="field-error">{countdownError}</small> : null}
+                <div className="countdown-admin-actions">
+                  <button type="submit" className="btn btn-primary" disabled={countdownBusy}>
+                    <Icon name="clock" size={16} />{' '}
+                    {countdownBusy ? 'Сохраняем…' : 'Сохранить баннер'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    onClick={removeCountdown}
+                    disabled={countdownBusy || !countdown?.game}
+                  >
+                    Убрать с главной
+                  </button>
+                </div>
+              </form>
             </section>
           )}
 
-          {isAdmin && (
-            <section className="panel admin-catalog-panel">
+          {isAdmin && adminTab === 'promos' && (
+            <section
+              className="panel admin-catalog-panel admin-tab-panel"
+              id="admin-panel-promos"
+              role="tabpanel"
+              aria-labelledby="admin-tab-promos"
+            >
               <div className="panel-head compact">
                 <div>
                   <h2>Промокоды</h2>
@@ -1814,6 +2839,251 @@ export default function Admin() {
                   <p className="admin-promo-note">
                     Ссылка ведёт на сайт с параметром ?promo=КОД — промокод активируется сразу при
                     переходе, и скидка подставится в корзине.
+                  </p>
+                </div>
+              </div>
+            </section>
+          )}
+
+          {isAdmin && adminTab === 'ai' && (
+            <section
+              className="panel admin-catalog-panel admin-tab-panel"
+              id="admin-panel-ai"
+              role="tabpanel"
+              aria-labelledby="admin-tab-ai"
+            >
+              <div className="panel-head compact">
+                <div>
+                  <h2>Нейросети</h2>
+                  <p className="muted">
+                    Подключения к API языковых моделей: ключ, базовый адрес и id модели.
+                    Активной может быть одна нейросеть — она выбрана по умолчанию.
+                  </p>
+                </div>
+                <span className="step-chip">Admin</span>
+              </div>
+
+              <div className="admin-catalog-grid">
+                <form className="admin-catalog-form" onSubmit={submitAi} noValidate>
+                  <h3>Новая нейросеть</h3>
+                  <div className="form-grid">
+                    <label className="field">
+                      <span>Название</span>
+                      <input
+                        value={aiForm.name}
+                        onChange={(event) => updateAiField('name', event.target.value)}
+                        placeholder="OpenAI GPT-4o mini"
+                        maxLength={80}
+                        autoComplete="off"
+                      />
+                      <small>Необязательно — для удобства в списке</small>
+                    </label>
+
+                    <label className={`field${aiErrors.baseUrl ? ' has-error' : ''}`}>
+                      <span>Базовый адрес API *</span>
+                      <input
+                        value={aiForm.baseUrl}
+                        onChange={(event) => updateAiField('baseUrl', event.target.value)}
+                        placeholder="https://api.openai.com/v1"
+                        inputMode="url"
+                        autoComplete="off"
+                      />
+                      {aiErrors.baseUrl ? (
+                        <small className="field-error">{aiErrors.baseUrl}</small>
+                      ) : (
+                        <small>Например, https://api.openai.com/v1</small>
+                      )}
+                    </label>
+
+                    <label className={`field${aiErrors.modelId ? ' has-error' : ''}`}>
+                      <span>ID модели *</span>
+                      <input
+                        value={aiForm.modelId}
+                        onChange={(event) => updateAiField('modelId', event.target.value)}
+                        placeholder="gpt-4o-mini"
+                        maxLength={120}
+                        autoComplete="off"
+                      />
+                      {aiErrors.modelId ? (
+                        <small className="field-error">{aiErrors.modelId}</small>
+                      ) : (
+                        <small>Как модель называется в API провайдера</small>
+                      )}
+                    </label>
+
+                    <label className={`field promo-label-wide${aiErrors.apiKey ? ' has-error' : ''}`}>
+                      <span>API-ключ *</span>
+                      <input
+                        type="password"
+                        value={aiForm.apiKey}
+                        onChange={(event) => updateAiField('apiKey', event.target.value)}
+                        placeholder="sk-…"
+                        maxLength={512}
+                        autoComplete="new-password"
+                      />
+                      {aiErrors.apiKey ? (
+                        <small className="field-error">{aiErrors.apiKey}</small>
+                      ) : (
+                        <small>Ключ хранится на сервере и клиенту не отдаётся</small>
+                      )}
+                    </label>
+
+                    <label className="field promo-label-wide">
+                      <span>Промпт для нейросети</span>
+                      <textarea
+                        rows={5}
+                        maxLength={4000}
+                        value={aiForm.prompt}
+                        onChange={(event) => updateAiField('prompt', event.target.value)}
+                        placeholder="Например: Ты — вежливый консультант магазина GGVAULT. Отвечай кратко, помогай с выбором товара и не обещай скидок без промокода."
+                      />
+                      <small>
+                        Системная инструкция: роль, тон и правила ответов. Пусто — используется
+                        стандартный промпт поддержки
+                      </small>
+                    </label>
+
+                    <label className="check-field promo-label-wide">
+                      <input
+                        type="checkbox"
+                        checked={aiForm.isActive}
+                        onChange={(event) => updateAiField('isActive', event.target.checked)}
+                      />
+                      <span>Сделать активной после добавления</span>
+                    </label>
+                  </div>
+
+                  <button type="submit" className="btn btn-primary" disabled={aiBusy}>
+                    <Icon name="sparkles" size={16} />{' '}
+                    {aiBusy ? 'Добавляем…' : 'Добавить нейросеть'}
+                  </button>
+                </form>
+
+                <div className="admin-catalog-form">
+                  <h3>Подключения ({aiConnections.length})</h3>
+                  {aiConnections.length > 0 ? (
+                    <div className="admin-promo-list">
+                      {aiConnections.map((connection) => (
+                        <article
+                          className={`admin-promo-item${
+                            connection.isActive ? ' is-active' : ''
+                          }`}
+                          key={connection.id}
+                        >
+                          <div className="admin-promo-item-main">
+                            <div className="admin-ai-title">
+                              <b>{connection.name}</b>
+                              {connection.isActive && <span className="step-chip">Активна</span>}
+                            </div>
+                            <small>{connection.baseUrl}</small>
+                            <div className="admin-promo-params">
+                              <span>{connection.modelId}</span>
+                              <span>{connection.apiKeyPreview}</span>
+                              <span>{formatDate(connection.createdAt)}</span>
+                            </div>
+                          </div>
+                          {aiPromptEdit === connection.id ? (
+                            <div className="admin-ai-prompt">
+                              <textarea
+                                rows={4}
+                                maxLength={4000}
+                                value={aiPromptDraft}
+                                onChange={(event) => setAiPromptDraft(event.target.value)}
+                                placeholder="Системная инструкция для этой нейросети"
+                                aria-label={`Промпт для ${connection.name}`}
+                              />
+                              <div className="admin-ai-prompt-actions">
+                                <button
+                                  type="button"
+                                  className="btn btn-primary btn-sm"
+                                  onClick={() => saveAiPrompt(connection)}
+                                  disabled={aiBusy}
+                                >
+                                  <Icon name="check" size={14} /> Сохранить промпт
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn btn-ghost btn-sm"
+                                  onClick={cancelAiPrompt}
+                                  disabled={aiBusy}
+                                >
+                                  Отмена
+                                </button>
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="admin-ai-prompt">
+                              {connection.prompt ? (
+                                <p className="admin-ai-prompt-text">{connection.prompt}</p>
+                              ) : (
+                                <p className="admin-ai-prompt-empty">
+                                  Промпт не задан — используется стандартный промпт поддержки.
+                                </p>
+                              )}
+                              <button
+                                type="button"
+                                className="btn btn-ghost btn-sm"
+                                onClick={() => openAiPrompt(connection)}
+                                disabled={aiBusy}
+                              >
+                                <Icon name="sparkles" size={14} />{' '}
+                                {connection.prompt ? 'Изменить промпт' : 'Задать промпт'}
+                              </button>
+                            </div>
+                          )}
+                          <div className="admin-promo-link">
+                            {!connection.isActive && (
+                              <button
+                                type="button"
+                                className="btn btn-ghost btn-sm"
+                                onClick={() => activateAi(connection)}
+                                disabled={aiBusy}
+                              >
+                                <Icon name="check" size={14} /> Сделать активной
+                              </button>
+                            )}
+                            {aiDeleteArm === connection.id ? (
+                              <>
+                                <button
+                                  type="button"
+                                  className="btn btn-danger btn-sm"
+                                  onClick={() => removeAi(connection)}
+                                  disabled={aiBusy}
+                                >
+                                  <Icon name="trash" size={14} /> Точно удалить
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn btn-ghost btn-sm"
+                                  onClick={() => setAiDeleteArm(null)}
+                                  disabled={aiBusy}
+                                >
+                                  Отмена
+                                </button>
+                              </>
+                            ) : (
+                              <button
+                                type="button"
+                                className="btn btn-ghost btn-sm"
+                                onClick={() => setAiDeleteArm(connection.id)}
+                                aria-label={`Удалить нейросеть ${connection.name}`}
+                              >
+                                <Icon name="trash" size={14} /> Удалить
+                              </button>
+                            )}
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="admin-empty-note">
+                      Подключений пока нет. Добавьте ключ, базовый адрес и id модели — они
+                      сохранятся на сервере.
+                    </p>
+                  )}
+                  <p className="admin-promo-note">
+                    API-ключ показывается только маской. Активной может быть одна нейросеть —
+                    она выбрана по умолчанию.
                   </p>
                 </div>
               </div>

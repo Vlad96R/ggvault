@@ -1,10 +1,33 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { games as staticGames, promoCodes } from '../data/games.js'
 import { isStaffRole } from '../data/staff.js'
-import { emailPattern, normalizeEmail } from '../utils/auth.js'
+import { emailPattern, createId, normalizeEmail } from '../utils/auth.js'
 import { notifyOrderDelivered } from '../utils/notifications.js'
 import { isPromoExpired, promoPercent } from '../utils/promo.js'
 import { StoreContext } from './context.js'
+
+// Живое обновление: каталог и заказы перечитываются, пока вкладка открыта
+const CATALOG_SYNC_MS = 20_000
+// Заказы, возвраты и статусы — каждые 5 секунд: клиент и оператор видят
+// изменения друг друга почти сразу
+const ORDERS_SYNC_MS = 5_000
+// Чат: опрос идёт только пока есть неотвеченное обращение — не всегда
+const CHAT_SYNC_MS = 5_000
+
+// Гость опознаётся по id в localStorage: чат доступен без входа в аккаунт,
+// и оператору нужно знать, кому возвращать ответ
+const guestId = () => {
+  const stored = readStorage('ggvault.guest', null)
+  if (stored) return stored
+  const created = createId()
+  writeStorage('ggvault.guest', created)
+  return created
+}
+
+// Подпись списка заказов: код, время изменения и статус меняются при любой
+// правке на сервере — по ней понимаем, нужна ли перерисовка страниц
+const ordersSignature = (list) =>
+  list.map((order) => `${order.id}:${order.updatedAt}:${order.status}`).join('|')
 
 const readStorage = (key, fallback) => {
   try {
@@ -72,8 +95,18 @@ export function StoreProvider({ children }) {
   // добавленные админом появляются без пересборки фронта
   const [promos, setPromos] = useState(promoCodes)
   const [promosLoaded, setPromosLoaded] = useState(false)
+  // Подключения к нейросетям: видны и управляются только администратором
+  const [aiConnections, setAiConnections] = useState([])
+  const [aiConnectionsLoaded, setAiConnectionsLoaded] = useState(false)
+  // Пул CD-ключей по играм: пополняют исполнители и администратор
+  const [keyStock, setKeyStock] = useState([])
+  // Отзывы покупателей с сервера — показываются на главной странице
+  const [reviews, setReviews] = useState([])
+  const [reviewsTotal, setReviewsTotal] = useState(0)
   // Каталог игр и товаров: живёт в БД на сервере, статика — стартовое значение
   const [games, setGames] = useState(staticGames)
+  // Баннер отсчёта: администратор выбирает игру и дату релиза на главной
+  const [countdown, setCountdown] = useState({ game: null, releaseAt: null })
   const [user, setUser] = useState(() => readStorage('ggvault.user', null))
   const [staff, setStaff] = useState([])
   const [paymentMethods, setPaymentMethods] = useState([])
@@ -82,6 +115,19 @@ export function StoreProvider({ children }) {
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [chatOpen, setChatOpen] = useState(false)
   const [chatUnread, setChatUnread] = useState(0)
+  // Время последней синхронизации — показываем в индикаторах «обновлено в …»
+  const [catalogSyncedAt, setCatalogSyncedAt] = useState(null)
+  const [ordersSyncedAt, setOrdersSyncedAt] = useState(null)
+  // Чат: свои обращения (клиент) и очередь обращений (оператор)
+  const [myChatRequests, setMyChatRequests] = useState([])
+  const [chatRequests, setChatRequests] = useState([])
+  const [chatSyncedAt, setChatSyncedAt] = useState(null)
+  // Обращение, к которому перешёл сотрудник из окна уведомлений:
+  // панель чата в центре заказов сразу откроет на нём форму ответа
+  const [chatFocusCode, setChatFocusCode] = useState(null)
+  // Сотрудник — любой из смены: клиентский чат ему не нужен, а очередь
+  // обращений и уведомления о новых сообщениях получают все
+  const isStaff = isStaffRole(user?.role)
   const toastId = useRef(0)
 
   useEffect(() => writeStorage('ggvault.cart', cart), [cart])
@@ -107,20 +153,114 @@ export function StoreProvider({ children }) {
   }, [])
 
   // Каталог перечитываем с сервера: игры и товары теперь живут в БД,
-  // добавленное админом появляется сразу, без пересборки фронта
-  useEffect(() => {
-    let cancelled = false
-    request('/catalog')
-      .then((data) => {
-        if (!cancelled) setGames(data.games)
-      })
-      .catch(() => {
-        // остаёмся на статичном каталоге из сборки
-      })
-    return () => {
-      cancelled = true
-    }
+  // добавленное админом появляется сразу, без пересборки фронта.
+  // Снимок сравниваем, чтобы не перерисовывать страницы без изменений
+  const syncCatalog = useCallback(async () => {
+    const data = await request('/catalog')
+    setGames((prev) => (JSON.stringify(prev) === JSON.stringify(data.games) ? prev : data.games))
+    setCountdown((prev) =>
+      JSON.stringify(prev) === JSON.stringify(data.countdown) ? prev : data.countdown,
+    )
+    setCatalogSyncedAt(Date.now())
+    return data.games
   }, [])
+
+  useEffect(() => {
+    syncCatalog().catch(() => {
+      // остаёмся на статичном каталоге из сборки
+    })
+  }, [syncCatalog])
+
+  // Отзывы покупателей читаем с сервера: на главной показываются реальные,
+  // а статичные из сборки остаются запасным вариантом. Сортировку считает
+  // сервер — так в ленту попадают лучшие из всей базы, а не из последних 12.
+  const syncReviews = useCallback(async (sort = 'new') => {
+    const data = await request(`/reviews?sort=${encodeURIComponent(sort)}`)
+    setReviews(data.reviews)
+    setReviewsTotal(data.total ?? data.reviews.length)
+    return data.reviews
+  }, [])
+
+  useEffect(() => {
+    syncReviews().catch(() => {
+      // без сервера остаются демонстрационные отзывы
+    })
+  }, [syncReviews])
+
+  // Заказы: тот же приём с подписью — статусы, возвраты и скриншоты
+  // приезжают с сервера, но список перерисовывается только при изменениях
+  const syncOrders = useCallback(async () => {
+    if (!readStorage('ggvault.token', null)) return []
+    const data = await request('/orders')
+    setOrders((prev) =>
+      ordersSignature(prev) === ordersSignature(data.orders) ? prev : data.orders,
+    )
+    setOrdersSyncedAt(Date.now())
+    return data.orders
+  }, [])
+
+  // Чат: клиент перечитывает свои обращения, чтобы показать ответ оператора
+  const syncMyChatRequests = useCallback(async () => {
+    const guest = guestId()
+    const data = await request(`/chat/mine?guestId=${encodeURIComponent(guest)}`)
+    setMyChatRequests(data.requests)
+    return data.requests
+  }, [])
+
+  // Чат: очередь обращений для оператора
+  const syncChatRequests = useCallback(async () => {
+    const data = await request('/chat/requests')
+    setChatRequests(data.requests)
+    setChatSyncedAt(Date.now())
+    return data.requests
+  }, [])
+
+  const createChatRequest = useCallback(async ({ text, orderCode }) => {
+    const data = await request('/chat/requests', {
+      method: 'POST',
+      body: { text, orderCode: orderCode ?? null, guestId: guestId() },
+    })
+    // Повторный запрос оператора возвращает уже открытое обращение —
+    // обновляем его в списке, а не добавляем дубликат
+    setMyChatRequests((prev) => {
+      const index = prev.findIndex((entry) => entry.id === data.request.id)
+      if (index === -1) return [...prev, data.request]
+      const next = [...prev]
+      next[index] = data.request
+      return next
+    })
+    return data.request
+  }, [])
+
+  const askAi = useCallback(async ({ text, orderCode = null, history = [] }) => {
+    return request('/chat/ask', {
+      method: 'POST',
+      body: { text, orderCode, history: history.slice(-10) },
+    })
+  }, [])
+
+  const replyChatRequest = useCallback(async (code, payload) => {
+    const data = await request(`/chat/requests/${code}`, { method: 'PATCH', body: payload })
+    setChatRequests((prev) =>
+      prev.map((entry) => (entry.id === data.request.id ? data.request : entry)),
+    )
+    return data.request
+  }, [])
+
+  // Переход из окна уведомлений к конкретному обращению
+  const focusChatRequest = useCallback((code) => setChatFocusCode(code), [])
+  const clearChatFocus = useCallback(() => setChatFocusCode(null), [])
+
+  // Свои обращения читаем сразу при старте: после перезагрузки страницы
+  // ответы оператора должны быть в чате, а не только в момент опроса.
+  // Сотрудникам это не нужно — их собственных обращений не существует
+  useEffect(() => {
+    if (isStaff) {
+      setMyChatRequests([])
+      return
+    }
+    syncMyChatRequests().catch(() => {})
+  }, [isStaff, syncMyChatRequests])
 
   // Промокоды перечитываем с сервера при старте
   useEffect(() => {
@@ -141,6 +281,37 @@ export function StoreProvider({ children }) {
     }
   }, [])
 
+  // Нейросети: список подключений доступен только администратору
+  const syncAiConnections = useCallback(async () => {
+    if (user?.role !== 'admin') return []
+    const data = await request('/ai/connections')
+    setAiConnections(data.connections)
+    setAiConnectionsLoaded(true)
+    return data.connections
+  }, [user?.role])
+
+  useEffect(() => {
+    if (user?.role !== 'admin') {
+      setAiConnections([])
+      setAiConnectionsLoaded(false)
+      return undefined
+    }
+    let cancelled = false
+    request('/ai/connections')
+      .then((data) => {
+        if (!cancelled) {
+          setAiConnections(data.connections)
+          setAiConnectionsLoaded(true)
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setAiConnectionsLoaded(true)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [user?.role])
+
   // Заказы и сотрудники загружаются из БД под текущим пользователем
   const userId = user?.id ?? null
   useEffect(() => {
@@ -151,10 +322,7 @@ export function StoreProvider({ children }) {
       return
     }
     let cancelled = false
-    request('/orders')
-      .then((data) => {
-        if (!cancelled) setOrders(data.orders)
-      })
+    syncOrders()
       .catch(() => {
         if (!cancelled) setOrders([])
       })
@@ -199,23 +367,32 @@ export function StoreProvider({ children }) {
     )
   }, [orders, user])
 
-  // Клиенту раз в 30 секунд перечитываем заказы: операторы меняют статусы
-  // на своей стороне, и о выполнении приходит браузерное уведомление
+  // Динамическое обновление страниц: пока вкладка открыта, заказы (в том числе
+  // заявки на возврат) и каталог перечитываются сами. В фоне опрос замирает,
+  // а при возврате на вкладку данные обновляются сразу — без перезагрузки
   useEffect(() => {
-    if (!userId || user?.role !== 'user') return
-    let cancelled = false
-    const timer = window.setInterval(() => {
-      request('/orders')
-        .then((data) => {
-          if (!cancelled) setOrders(data.orders)
-        })
-        .catch(() => {})
-    }, 30_000)
-    return () => {
-      cancelled = true
-      window.clearInterval(timer)
+    const syncVisible = () => {
+      if (document.visibilityState === 'hidden') return
+      syncCatalog().catch(() => {})
+      if (userId) syncOrders().catch(() => {})
     }
-  }, [userId, user])
+    const ordersTimer = window.setInterval(() => {
+      if (document.visibilityState === 'hidden' || !userId) return
+      syncOrders().catch(() => {})
+    }, ORDERS_SYNC_MS)
+    const catalogTimer = window.setInterval(() => {
+      if (document.visibilityState === 'hidden') return
+      syncCatalog().catch(() => {})
+    }, CATALOG_SYNC_MS)
+    document.addEventListener('visibilitychange', syncVisible)
+    window.addEventListener('focus', syncVisible)
+    return () => {
+      window.clearInterval(ordersTimer)
+      window.clearInterval(catalogTimer)
+      document.removeEventListener('visibilitychange', syncVisible)
+      window.removeEventListener('focus', syncVisible)
+    }
+  }, [syncCatalog, syncOrders, userId])
 
   const dismissToast = useCallback((id) => {
     setToasts((prev) => prev.filter((toast) => toast.id !== id))
@@ -229,6 +406,37 @@ export function StoreProvider({ children }) {
     },
     [dismissToast],
   )
+
+  // Чат: очередь обращений, которые клиенты адресовали оператору. Её видит вся
+  // смена — и операторы, и исполнители: о новом сообщении сотруднику сообщает
+  // всплывающее окно (ChatAlerts), а не исчезающий тост
+  const waitingChat = !isStaff && myChatRequests.some((entry) => entry.status === 'new')
+  useEffect(() => {
+    if (!isStaff) {
+      setChatRequests([])
+      return undefined
+    }
+    const pull = () => {
+      syncChatRequests().catch(() => {})
+    }
+    pull()
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'hidden') return
+      pull()
+    }, CHAT_SYNC_MS)
+    return () => window.clearInterval(timer)
+  }, [isStaff, syncChatRequests])
+
+  // Клиент ждёт ответа оператора: опрашиваем только пока есть неотвеченное
+  // обращение, чтобы не тратить запросы впустую
+  useEffect(() => {
+    if (isStaff || !waitingChat) return undefined
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'hidden') return
+      syncMyChatRequests().catch(() => {})
+    }, CHAT_SYNC_MS)
+    return () => window.clearInterval(timer)
+  }, [isStaff, syncMyChatRequests, waitingChat])
 
   const addToCart = useCallback(
     (game, product, qty = 1) => {
@@ -406,6 +614,17 @@ export function StoreProvider({ children }) {
     return data.order
   }, [])
 
+  const submitReview = useCallback(async (id, { rating, text }) => {
+    const data = await request(`/orders/${id}/review`, {
+      method: 'POST',
+      body: { rating, text },
+    })
+    setOrders((prev) => prev.map((order) => (order.id === id ? data.order : order)))
+    // Новый отзыв сразу появляется на главной странице
+    await syncReviews().catch(() => {})
+    return data.order
+  }, [syncReviews])
+
   const placeOrder = useCallback(
     async (details) => {
       const data = await request('/orders', {
@@ -426,6 +645,9 @@ export function StoreProvider({ children }) {
       setOrders((prev) => [order, ...prev])
       setCart([])
       setAppliedPromo(null)
+      if (typeof data.loyaltyPoints === 'number') {
+        setUser((prev) => (prev ? { ...prev, loyaltyPoints: data.loyaltyPoints } : prev))
+      }
       return order
     },
     [appliedPromo, cart],
@@ -433,12 +655,27 @@ export function StoreProvider({ children }) {
 
   const createGame = useCallback(async (payload) => {
     const data = await request('/games', { method: 'POST', body: payload })
+    // сразу перечитываем каталог: игра появляется на сайте без перезагрузки
+    await syncCatalog().catch(() => {})
     return data.game
-  }, [])
+  }, [syncCatalog])
 
   const createProduct = useCallback(async (gameId, payload) => {
     const data = await request(`/games/${gameId}/products`, { method: 'POST', body: payload })
+    // новый товар сразу попадает на страницу игры
+    await syncCatalog().catch(() => {})
     return data.product
+  }, [syncCatalog])
+
+  const setCountdownConfig = useCallback(async (payload) => {
+    const data = await request('/countdown', { method: 'PUT', body: payload })
+    setCountdown(data)
+    return data
+  }, [])
+
+  const clearCountdownConfig = useCallback(async () => {
+    await request('/countdown', { method: 'DELETE' })
+    setCountdown({ game: null, releaseAt: null })
   }, [])
 
   const createPromo = useCallback(async (payload) => {
@@ -458,7 +695,59 @@ export function StoreProvider({ children }) {
     setAppliedPromo((prev) => (prev?.code === code ? null : prev))
   }, [])
 
-  const register = useCallback(async ({ name, email, password }) => {
+  const createAiConnection = useCallback(async (payload) => {
+    const data = await request('/ai/connections', { method: 'POST', body: payload })
+    await syncAiConnections().catch(() => {})
+    return data.connection
+  }, [syncAiConnections])
+
+  const updateAiConnection = useCallback(async (id, payload) => {
+    const data = await request(`/ai/connections/${id}`, { method: 'PATCH', body: payload })
+    await syncAiConnections().catch(() => {})
+    return data.connection
+  }, [syncAiConnections])
+
+  const setActiveAiConnection = useCallback(async (id) => {
+    const data = await request(`/ai/connections/${id}`, {
+      method: 'PATCH',
+      body: { isActive: true },
+    })
+    await syncAiConnections().catch(() => {})
+    return data.connection
+  }, [syncAiConnections])
+
+  const deleteAiConnection = useCallback(async (id) => {
+    await request(`/ai/connections/${id}`, { method: 'DELETE' })
+    await syncAiConnections().catch(() => {})
+  }, [syncAiConnections])
+
+  // Сотрудники: администратор добавляет аккаунт, список команды обновляем сразу
+  const createStaff = useCallback(async (payload) => {
+    const data = await request('/staff', { method: 'POST', body: payload })
+    const refreshed = await request('/staff').catch(() => null)
+    if (refreshed) setStaff(refreshed.staff)
+    return data.staff
+  }, [])
+
+  // Пул CD-ключей: исполнитель загружает набор ключей для игры
+  const syncKeyStock = useCallback(async () => {
+    const data = await request('/key-stock')
+    setKeyStock(data.keys)
+    return data.keys
+  }, [])
+
+  const addKeyStock = useCallback(async ({ gameId, codes }) => {
+    const data = await request('/key-stock', { method: 'POST', body: { gameId, codes } })
+    await syncKeyStock().catch(() => {})
+    return data
+  }, [syncKeyStock])
+
+  const deleteKeyStock = useCallback(async (id) => {
+    await request(`/key-stock/${id}`, { method: 'DELETE' })
+    setKeyStock((prev) => prev.filter((entry) => entry.id !== String(id)))
+  }, [])
+
+  const register = useCallback(async ({ name, email, password, captcha }) => {
     const normalized = normalizeEmail(email)
     if (!normalized) {
       return { ok: false, field: 'email', message: 'Укажите e-mail — он обязателен' }
@@ -469,21 +758,30 @@ export function StoreProvider({ children }) {
     if (!password || password.length < 8) {
       return { ok: false, field: 'password', message: 'Пароль — минимум 8 символов' }
     }
+    if (!captcha?.captchaId || !captcha?.captchaAnswer) {
+      return { ok: false, field: 'captcha', message: 'Решите капчу' }
+    }
 
     try {
       const data = await request('/register', {
         method: 'POST',
-        body: { name: name.trim(), email: normalized, password },
+        body: {
+          name: name.trim(),
+          email: normalized,
+          password,
+          captchaId: captcha.captchaId,
+          captchaAnswer: captcha.captchaAnswer,
+        },
       })
       writeStorage('ggvault.token', data.token)
       setUser(data.user)
-      return { ok: true, user: data.user }
+      return { ok: true, user: data.user, verificationRequired: data.verificationRequired, devCode: data.devCode }
     } catch (error) {
       return { ok: false, field: error.field ?? 'email', message: error.message }
     }
   }, [])
 
-  const login = useCallback(async ({ email, password }) => {
+  const login = useCallback(async ({ email, password, captcha }) => {
     const normalized = normalizeEmail(email)
     if (!normalized) {
       return { ok: false, field: 'email', message: 'Укажите e-mail' }
@@ -494,17 +792,93 @@ export function StoreProvider({ children }) {
     if (!password) {
       return { ok: false, field: 'password', message: 'Введите пароль' }
     }
+    if (!captcha?.captchaId || !captcha?.captchaAnswer) {
+      return { ok: false, field: 'captcha', message: 'Решите капчу' }
+    }
 
     try {
       const data = await request('/login', {
         method: 'POST',
-        body: { email: normalized, password },
+        body: {
+          email: normalized,
+          password,
+          captchaId: captcha.captchaId,
+          captchaAnswer: captcha.captchaAnswer,
+        },
       })
+      if (data.twoFactorRequired) {
+        return { ok: false, twoFactorRequired: true, challenge: data.challenge }
+      }
       writeStorage('ggvault.token', data.token)
       setUser(data.user)
       return { ok: true, user: data.user }
     } catch (error) {
       return { ok: false, field: error.field ?? 'email', message: error.message }
+    }
+  }, [])
+
+  const login2FA = useCallback(async ({ challenge, code }) => {
+    if (!challenge) {
+      return { ok: false, field: 'code', message: 'Начните вход заново' }
+    }
+    if (!code.trim()) {
+      return { ok: false, field: 'code', message: 'Введите код подтверждения' }
+    }
+    try {
+      const data = await request('/login/2fa', {
+        method: 'POST',
+        body: { challenge, code: code.trim() },
+      })
+      writeStorage('ggvault.token', data.token)
+      setUser(data.user)
+      return { ok: true, user: data.user }
+    } catch (error) {
+      return { ok: false, field: error.field ?? 'code', message: error.message }
+    }
+  }, [])
+
+  // Капча для форм входа и регистрации: вопрос и одноразовый id
+  const fetchCaptcha = useCallback(async () => {
+    return request('/captcha')
+  }, [])
+
+  const verifyEmail = useCallback(async ({ code }) => {
+    try {
+      const data = await request('/verify-email', { method: 'POST', body: { code: code.trim() } })
+      setUser(data.user)
+      return { ok: true, user: data.user }
+    } catch (error) {
+      return { ok: false, field: error.field ?? 'code', message: error.message }
+    }
+  }, [])
+
+  const resendVerification = useCallback(async () => {
+    const data = await request('/resend-verification', { method: 'POST' })
+    if (data.user) setUser(data.user)
+    return data
+  }, [])
+
+  const setup2FA = useCallback(async () => {
+    return request('/2fa/setup', { method: 'POST' })
+  }, [])
+
+  const enable2FA = useCallback(async ({ code }) => {
+    try {
+      const data = await request('/2fa/enable', { method: 'POST', body: { code: code.trim() } })
+      if (data.user) setUser(data.user)
+      return { ok: true, backupCodes: data.backupCodes ?? [] }
+    } catch (error) {
+      return { ok: false, field: error.field ?? 'code', message: error.message }
+    }
+  }, [])
+
+  const disable2FA = useCallback(async ({ password }) => {
+    try {
+      const data = await request('/2fa/disable', { method: 'POST', body: { password } })
+      if (data.user) setUser(data.user)
+      return { ok: true, user: data.user }
+    } catch (error) {
+      return { ok: false, field: error.field ?? 'password', message: error.message }
     }
   }, [])
 
@@ -524,6 +898,8 @@ export function StoreProvider({ children }) {
     writeStorage('ggvault.token', null)
     setUser(null)
     setOrders([])
+    setOrdersSyncedAt(null)
+    setChatRequests([])
     setStaff([])
     setPaymentMethods([])
   }, [])
@@ -540,6 +916,14 @@ export function StoreProvider({ children }) {
 
   const closeChat = useCallback(() => setChatOpen(false), [])
 
+  // Запрос нейросети на подбор игр: текст, бюджет и история диалога
+  const recommendGames = useCallback(async ({ text, budget = null, history = [] }) => {
+    return request('/recommend', {
+      method: 'POST',
+      body: { text, budget, history: history.slice(-10) },
+    })
+  }, [])
+
   const incrementChatUnread = useCallback(() => {
     setChatUnread((value) => value + 1)
   }, [])
@@ -554,6 +938,13 @@ export function StoreProvider({ children }) {
     user,
     register,
     login,
+    login2FA,
+    fetchCaptcha,
+    verifyEmail,
+    resendVerification,
+    setup2FA,
+    enable2FA,
+    disable2FA,
     logout,
     theme,
     toggleTheme,
@@ -566,16 +957,49 @@ export function StoreProvider({ children }) {
     removePromo,
     placeOrder,
     refreshOrder,
+    refreshCatalog: syncCatalog,
+    refreshOrders: syncOrders,
+    catalogSyncedAt,
+    ordersSyncedAt,
+    myChatRequests,
+    chatRequests,
+    chatSyncedAt,
+    createChatRequest,
+    askAi,
+    replyChatRequest,
+    syncMyChatRequests,
+    chatFocusCode,
+    focusChatRequest,
+    clearChatFocus,
     requestReturn,
+    submitReview,
     manageOrder,
     createGame,
     createProduct,
+    countdown,
+    setCountdownConfig,
+    clearCountdownConfig,
     createPromo,
     deletePromo,
+    aiConnections,
+    aiConnectionsLoaded,
+    createAiConnection,
+    updateAiConnection,
+    setActiveAiConnection,
+    deleteAiConnection,
+    refreshAiConnections: syncAiConnections,
     games,
     promos,
     activatePromoFromLink,
     staff,
+    createStaff,
+    keyStock,
+    refreshKeyStock: syncKeyStock,
+    addKeyStock,
+    deleteKeyStock,
+    reviews,
+    reviewsTotal,
+    refreshReviews: syncReviews,
     orders,
     paymentMethods,
     addPaymentMethod,
@@ -591,6 +1015,7 @@ export function StoreProvider({ children }) {
     openChat,
     closeChat,
     incrementChatUnread,
+    recommendGames,
   }
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>

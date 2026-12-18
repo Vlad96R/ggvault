@@ -1,11 +1,14 @@
 """Подключение к базе данных SQLite через SQLAlchemy."""
+import os
 from pathlib import Path
 
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 BASE_DIR = Path(__file__).resolve().parent
-DB_PATH = BASE_DIR / "ggvault.db"
+# Тесты и e2e подставляют временную БД через GGVAULT_DB_PATH,
+# чтобы не трогать рабочий server/ggvault.db.
+DB_PATH = Path(os.environ.get("GGVAULT_DB_PATH") or BASE_DIR / "ggvault.db")
 
 engine = create_engine(
     f"sqlite:///{DB_PATH}",

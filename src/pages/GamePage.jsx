@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import GameCard from '../components/GameCard.jsx'
 import Icon from '../components/Icon.jsx'
+import LiveStatus from '../components/LiveStatus.jsx'
 import { productTypes } from '../data/games.js'
 import { isStaffRole } from '../data/staff.js'
 import { useStore } from '../store/context.js'
@@ -34,7 +35,7 @@ export default function GamePage() {
   const { id } = useParams()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
-  const { addToCart, user, games } = useStore()
+  const { addToCart, user, games, catalogSyncedAt } = useStore()
   const game = games.find((item) => item.id === id)
 
   const typesInGame = useMemo(
@@ -72,9 +73,15 @@ export default function GamePage() {
 
   const related = useMemo(() => {
     if (!game) return []
-    const sameCategory = games.filter((item) => item.id !== game.id && item.category === game.category)
-    const others = games.filter((item) => item.id !== game.id && item.category !== game.category)
-    return [...sameCategory, ...others].slice(0, 4)
+    const ownGenres = new Set(game.genres ?? [game.category])
+    const sharedCount = (item) =>
+      (item.genres ?? [item.category]).filter((genre) => ownGenres.has(genre)).length
+    return games
+      .filter((item) => item.id !== game.id)
+      .map((item) => ({ item, shared: sharedCount(item) }))
+      .sort((a, b) => b.shared - a.shared || b.item.reviews - a.item.reviews)
+      .slice(0, 4)
+      .map(({ item }) => item)
   }, [game, games])
 
   if (!game) {
@@ -86,7 +93,7 @@ export default function GamePage() {
               <Icon name="search" size={28} />
             </span>
             <h3>Игра не найдена</h3>
-            <p>Возможно, ссылка устарела. Посмотрите полный каталог — там 12 популярных игр.</p>
+            <p>Возможно, ссылка устарела. Посмотрите полный каталог — там больше 100 популярных игр.</p>
             <Link to="/catalog" className="btn btn-primary">
               В каталог <Icon name="arrowRight" size={16} />
             </Link>
@@ -128,6 +135,7 @@ export default function GamePage() {
   const isStaff = isStaffRole(user?.role)
 
   const isCurrency = selected?.type === 'currency'
+  const isKey = selected?.type === 'key'
   const unitLabel = isCurrency
     ? `${selected.amount.toLocaleString('ru-RU')} ${game.currency}`
     : selected?.label
@@ -157,11 +165,27 @@ export default function GamePage() {
                   {game.emoji}
                 </span>
               )}
-              <span className="game-hero-tag">{game.category}</span>
+              <span className="game-hero-tag">{game.genres?.[0] ?? game.category}</span>
             </div>
             <div className="game-hero-copy">
               <span className="eyebrow">{game.currency}</span>
-              <h1>{game.title}</h1>
+              <h1>
+                {game.title}
+                {game.releaseStatus === 'preorder' && (
+                  <span className="preorder-badge">
+                    <Icon name="gift" size={14} /> Предзаказ
+                  </span>
+                )}
+              </h1>
+              {(game.genres ?? [game.category]).length > 0 && (
+                <div className="game-hero-genres" aria-label="Жанры">
+                  {(game.genres ?? [game.category]).map((genre) => (
+                    <Link key={genre} to={`/catalog?genre=${encodeURIComponent(genre)}`}>
+                      {genre}
+                    </Link>
+                  ))}
+                </div>
+              )}
               <div className="game-hero-meta">
                 <span className="game-rating large">
                   <Icon name="star" size={15} /> {game.rating}
@@ -173,6 +197,12 @@ export default function GamePage() {
                 </span>
                 <span className="dot" />
                 <span>{game.platform}</span>
+                {game.releaseYear ? (
+                  <>
+                    <span className="dot" />
+                    <span>{game.releaseYear} год</span>
+                  </>
+                ) : null}
               </div>
               <p>{game.description}</p>
               <ul className="game-hero-points">
@@ -195,6 +225,10 @@ export default function GamePage() {
                 <div>
                   <h2>Выберите товар</h2>
                   <p className="muted">Цена указана за одну единицу. Скидки уже включены.</p>
+                  <LiveStatus
+                    syncedAt={catalogSyncedAt}
+                    label="Цены и наличие обновляются автоматически"
+                  />
                 </div>
                 <span className="panel-badge">
                   <Icon name="bolt" size={13} /> Выдача {game.delivery}
@@ -339,12 +373,23 @@ export default function GamePage() {
               </div>
             </div>
 
+            {game.releaseStatus === 'preorder' && (
+              <div className="preorder-note" role="note">
+                <Icon name="gift" size={16} />
+                <p>
+                  <b>Это предзаказ.</b> Игра ещё не вышла — товары становятся доступны сразу
+                  после релиза. Ключи и валюта выдаются в обычном порядке, статус игры
+                  отмечен бейджем «Предзаказ».
+                </p>
+              </div>
+            )}
+
             <div className="panel">
-              <h2>Об игре и валюте</h2>
+              <h2>{isKey ? 'Об игре' : 'Об игре и валюте'}</h2>
               <p className="panel-text">{game.description}</p>
               <div className="info-grid">
                 <div>
-                  <span>Игровая валюта</span>
+                  <span>{isKey ? 'Товар' : 'Игровая валюта'}</span>
                   <b>{game.currency}</b>
                 </div>
                 <div>
@@ -385,17 +430,18 @@ export default function GamePage() {
                 <li>
                   <span>2</span>
                   <div>
-                    <b>Укажите ник и оплатите</b>
+                    <b>Укажите контактные данные и оплатите</b>
                     <p>Карта, СБП, ЮMoney или криптовалюта. Пароль от аккаунта не нужен.</p>
                   </div>
                 </li>
                 <li>
                   <span>3</span>
                   <div>
-                    <b>Дождитесь зачисления</b>
+                    <b>{isKey ? 'Получите ключ' : 'Дождитесь зачисления'}</b>
                     <p>
-                      Валюта появится в игре в среднем за {game.delivery}. Статус заказа — в
-                      разделе «Мои заказы».
+                      {isKey
+                        ? 'Ключ активации придёт на почту сразу после оплаты и появится в разделе «Мои заказы» — оператор не нужен.'
+                        : `Валюта появится в игре в среднем за ${game.delivery}. Статус заказа — в разделе «Мои заказы».`}
                     </p>
                   </div>
                 </li>
@@ -456,7 +502,7 @@ export default function GamePage() {
               <Icon name="lock" size={18} />
               <div>
                 <b>Гарантия возврата</b>
-                <p>Если валюту не удалось зачислить, вернём 100% суммы в течение 24 часов.</p>
+                <p>Если товар не удалось выдать, вернём 100% суммы в течение 24 часов.</p>
               </div>
             </div>
           </aside>

@@ -23,6 +23,15 @@ class User(Base):
     title: Mapped[str | None] = mapped_column(String(120), nullable=True)
     color: Mapped[str | None] = mapped_column(String(20), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    # Баллы лояльности (1 балл = 1 ₽), начисляются за покупки
+    loyalty_points: Mapped[int] = mapped_column(Integer, default=0)
+    # Подтверждение e-mail: код из письма при регистрации. Старые аккаунты
+    # (сид сотрудников и демо-клиенты) помечены подтверждёнными миграцией.
+    email_verified: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Двухфакторная защита: секрет TOTP появляется при настройке, включается
+    # после первого верного кода из приложения-аутентификатора
+    totp_secret: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    totp_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
 
     orders: Mapped[list["Order"]] = relationship(
         back_populates="user", foreign_keys="Order.user_id"
@@ -41,6 +50,54 @@ class Session(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     user: Mapped[User] = relationship(back_populates="sessions")
+
+
+class EmailCode(Base):
+    """Одноразовый 6-значный код подтверждения e-mail (хранится хешем)."""
+
+    __tablename__ = "email_codes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    email: Mapped[str] = mapped_column(String(180), index=True)
+    code_hash: Mapped[str] = mapped_column(String(80))
+    purpose: Mapped[str] = mapped_column(String(20), default="verify")  # verify | ...
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class LoginChallenge(Base):
+    """Промежуточный токен между паролем и вторым фактором (2FA) при входе."""
+
+    __tablename__ = "login_challenges"
+
+    token: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class BackupCode(Base):
+    """Одноразовый резервный код 2FA на случай потери аутентификатора."""
+
+    __tablename__ = "backup_codes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    code_hash: Mapped[str] = mapped_column(String(80))
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class CaptchaChallenge(Base):
+    """Математическая капча: вопрос отдаётся клиенту, ответ ждём хешем."""
+
+    __tablename__ = "captcha_challenges"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    code_hash: Mapped[str] = mapped_column(String(80))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class PaymentMethod(Base):
@@ -63,6 +120,87 @@ class PaymentMethod(Base):
     user: Mapped[User] = relationship(back_populates="payment_methods")
 
 
+class AiConnection(Base):
+    """Подключение к API языковой модели, добавленное администратором.
+
+    api_key хранится на сервере и никогда не отдаётся клиенту целиком:
+    в ответах API видна только маска из последних символов.
+    """
+
+    __tablename__ = "ai_connections"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(80), default="")
+    base_url: Mapped[str] = mapped_column(String(255))
+    model_id: Mapped[str] = mapped_column(String(120))
+    api_key: Mapped[str] = mapped_column(String(512))
+    # Системная инструкция для модели. Пусто — используется стандартный промпт
+    # поддержки из server/main.py.
+    prompt: Mapped[str] = mapped_column(Text, default="")
+    is_active: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
+
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Review(Base):
+    """Отзыв клиента на заказ. Один заказ — один отзыв, только после доставки.
+
+    У отзывов, сгенерированных для витрины (демо-контент), заказа нет:
+    order_id и user_id пусты, а игра указана в game_title.
+    """
+
+    __tablename__ = "reviews"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    order_id: Mapped[int | None] = mapped_column(
+        ForeignKey("orders.id"), unique=True, index=True, nullable=True
+    )
+    user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id"), index=True, nullable=True
+    )
+    # Игра для отзывов без заказа: в витрине показывается вместо состава заказа
+    game_title: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    author_name: Mapped[str] = mapped_column(String(120), default="")
+    rating: Mapped[int] = mapped_column(Integer, default=5)
+    text: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    order: Mapped["Order | None"] = relationship(back_populates="review")
+
+
+class ChatRequest(Base):
+    """Обращение из чата поддержки, которое скрипт не смог закрыть сам.
+
+    Такие сообщения ждут оператора: он отвечает из центра заказов, а ответ
+    клиент получает при опросе /api/chat/mine. Гость опознаётся по guest_id
+    из localStorage, авторизованный клиент — по user_id.
+    """
+
+    __tablename__ = "chat_requests"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    code: Mapped[str] = mapped_column(String(20), unique=True, index=True)  # CH-123456
+    user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id"), nullable=True, index=True
+    )
+    guest_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+
+    name: Mapped[str] = mapped_column(String(120), default="")
+    email: Mapped[str | None] = mapped_column(String(180), nullable=True)
+    text: Mapped[str] = mapped_column(Text, default="")
+    order_code: Mapped[str | None] = mapped_column(String(20), nullable=True)
+
+    status: Mapped[str] = mapped_column(String(20), default="new", index=True)  # new | answered
+    reply_text: Mapped[str] = mapped_column(Text, default="")
+    replied_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    replied_by_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    replied_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 class Order(Base):
     __tablename__ = "orders"
 
@@ -79,6 +217,9 @@ class Order(Base):
     discount: Mapped[int] = mapped_column(Integer, default=0)
     total: Mapped[int] = mapped_column(Integer, default=0)
     promo: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    # Программа лояльности: начисленные баллы (1 балл = 1 ₽) и процент
+    loyalty_earned: Mapped[int] = mapped_column(Integer, default=0)
+    loyalty_percent: Mapped[int] = mapped_column(Integer, default=0)
 
     status: Mapped[str] = mapped_column(String(20), default="processing", index=True)
     assigned_to: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
@@ -89,10 +230,18 @@ class Order(Base):
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    # Когда клиенту ушли ключи активации по e-mail (автовыдача или доставка
+    # смешанного заказа): письмо отправляется один раз
+    keys_emailed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
     user: Mapped[User | None] = relationship(foreign_keys=[user_id])
     items: Mapped[list["OrderItem"]] = relationship(
         back_populates="order", cascade="all, delete-orphan"
+    )
+    review: Mapped["Review | None"] = relationship(
+        back_populates="order", uselist=False, cascade="all, delete-orphan"
     )
 
     @property
@@ -128,6 +277,66 @@ class OrderItem(Base):
     qty: Mapped[int] = mapped_column(Integer, default=1)
 
     order: Mapped[Order] = relationship(back_populates="items")
+    keys: Mapped[list["OrderKey"]] = relationship(
+        back_populates="item", cascade="all, delete-orphan", order_by="OrderKey.id"
+    )
+
+
+class OrderKey(Base):
+    """Лицензионный ключ, выданный по единице товара типа key."""
+
+    __tablename__ = "order_keys"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    order_id: Mapped[int] = mapped_column(ForeignKey("orders.id"), index=True)
+    order_item_id: Mapped[int] = mapped_column(ForeignKey("order_items.id"), index=True)
+    code: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    item: Mapped[OrderItem] = relationship(back_populates="keys")
+
+
+class KeyStock(Base):
+    """Пул CD-ключей, загруженных исполнителем для конкретной игры.
+
+    Свободный ключ (used_at пуст) автоматически уходит покупателю при
+    оформлении заказа на ключ этой игры; после выдачи помечается used_at
+    и ссылкой на заказ.
+    """
+
+    __tablename__ = "key_stock"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    game_id: Mapped[str] = mapped_column(ForeignKey("games.id"), index=True)
+    code: Mapped[str] = mapped_column(String(128), unique=True, index=True)
+    added_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id"), nullable=True
+    )
+    added_by_name: Mapped[str] = mapped_column(String(120), default="")
+    order_id: Mapped[int | None] = mapped_column(
+        ForeignKey("orders.id"), nullable=True, index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class EmailMessage(Base):
+    """Журнал исходящих писем.
+
+    Если SMTP настроен (переменные GGVAULT_SMTP_*), письмо сразу уходит
+    адресату и получает статус sent. Без настроек письмо остаётся в журнале
+    со статусом queued — удобно для демо и проверок.
+    """
+
+    __tablename__ = "email_messages"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    to: Mapped[str] = mapped_column(String(180), index=True)
+    subject: Mapped[str] = mapped_column(String(200))
+    body: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(20), default="queued")  # queued | sent | failed
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class Game(Base):
@@ -145,6 +354,9 @@ class Game(Base):
     currency: Mapped[str] = mapped_column(String(40), default="")
     emoji: Mapped[str] = mapped_column(String(10), default="")
     category: Mapped[str] = mapped_column(String(40), default="")
+    # жанры игры: JSON-список строк ("RPG", "Экшн", "MMO"...); category —
+    # основной жанр для совместимости со старыми данными и карточками
+    genres_json: Mapped[str] = mapped_column(Text, default="[]")
     platform: Mapped[str] = mapped_column(String(80), default="")
     delivery: Mapped[str] = mapped_column(String(40), default="")
     rating: Mapped[float] = mapped_column(Float, default=5.0)
@@ -156,6 +368,14 @@ class Game(Base):
     features_json: Mapped[str] = mapped_column(Text, default="[]")
     # порядок игры в каталоге (как в JSON-сиде)
     position: Mapped[int] = mapped_column(Integer, default=0)
+    # когда игра добавлена в каталог (для сортировки «Сначала новые»)
+    created_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, default=utcnow
+    )
+    # год выхода игры (для фильтра по годам)
+    release_year: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    # статус релиза: released — вышла, preorder — предзаказ (ещё не вышла)
+    release_status: Mapped[str] = mapped_column(String(20), default="released")
 
     products: Mapped[list["Product"]] = relationship(
         back_populates="game", cascade="all, delete-orphan", order_by="Product.position"
@@ -175,6 +395,25 @@ class Game(Base):
             return json.loads(self.features_json)
         except (TypeError, ValueError):
             return []
+
+    @property
+    def genres(self) -> list[str]:
+        try:
+            genres = json.loads(self.genres_json)
+        except (TypeError, ValueError):
+            genres = []
+        if not isinstance(genres, list) or not genres:
+            genres = [self.category] if self.category else []
+        return [genre for genre in genres if isinstance(genre, str) and genre]
+
+
+class SiteSetting(Base):
+    """Простая настройка сайта «ключ — значение», меняется администратором."""
+
+    __tablename__ = "site_settings"
+
+    key: Mapped[str] = mapped_column(String(60), primary_key=True)
+    value: Mapped[str] = mapped_column(Text, default="")
 
 
 class Product(Base):

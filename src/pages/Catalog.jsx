@@ -2,12 +2,13 @@ import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import GameCard from '../components/GameCard.jsx'
 import Icon from '../components/Icon.jsx'
-import { categories, productTypes } from '../data/games.js'
+import { genres, productTypes } from '../data/games.js'
 import { plural } from '../utils/format.js'
 import { useStore } from '../store/context.js'
 
 const sortOptions = [
   { id: 'popular', label: 'По популярности' },
+  { id: 'new', label: 'Сначала новые' },
   { id: 'price', label: 'Сначала дешёвые' },
   { id: 'rating', label: 'По рейтингу' },
 ]
@@ -17,7 +18,7 @@ const allTypes = {
   label: 'Все товары',
   short: 'Все',
   icon: 'cart',
-  hint: 'Валюта, подписки и скины',
+  hint: 'Валюта, подписки, скины и ключи',
 }
 
 const typeOptions = [allTypes, ...productTypes]
@@ -36,15 +37,48 @@ export default function Catalog() {
   const activeType = typeOptions.some((option) => option.id === requestedType)
     ? requestedType
     : 'all'
-  const [category, setCategory] = useState('Все игры')
+  // Жанры можно выбирать несколькими: genre=RPG,MMO (старый одиночный тоже работает)
+  const genreParam = searchParams.get('genre') ?? ''
+  const activeGenres = useMemo(
+    () =>
+      genreParam
+        .split(',')
+        .map((item) => item.trim())
+        .filter((item, index, list) => genres.includes(item) && list.indexOf(item) === index),
+    [genreParam],
+  )
+  const years = useMemo(
+    () =>
+      [...new Set(games.map((game) => game.releaseYear).filter(Boolean))].sort(
+        (a, b) => b - a,
+      ),
+    [games],
+  )
+  const parseYear = (value) => {
+    const year = Number(value)
+    return years.includes(year) ? year : null
+  }
+  const yearFrom = parseYear(searchParams.get('yearFrom'))
+  const yearTo = parseYear(searchParams.get('yearTo'))
+  // Статус релиза: all — все игры, released — только вышедшие, preorder — предзаказы
+  const requestedStatus = searchParams.get('status') ?? 'all'
+  const activeStatus = ['all', 'released', 'preorder'].includes(requestedStatus)
+    ? requestedStatus
+    : 'all'
   const [sort, setSort] = useState('popular')
   const [filtersOpen, setFiltersOpen] = useState(false)
 
-  const { filteredGames, typeCounts, categoryCounts } = useMemo(() => {
+  const { filteredGames, typeCounts, genreCounts, genreBaseCount } = useMemo(() => {
     const search = query.trim().toLowerCase()
     const searchMatches = games.filter((game) => {
       if (!search) return true
-      return [game.title, game.currency, game.category, ...game.products.map((product) => product.label ?? '')]
+      return [
+        game.title,
+        game.currency,
+        game.category,
+        ...(game.genres ?? []),
+        ...game.products.map((product) => product.label ?? ''),
+      ]
         .join(' ')
         .toLowerCase()
         .includes(search)
@@ -59,25 +93,51 @@ export default function Catalog() {
     }, {})
 
     const typedGames = searchMatches.filter((game) => hasType(game, activeType))
+    // Статус релиза: у игр из сида поле может отсутствовать — считаем их вышедшими
+    const statusGames =
+      activeStatus === 'all'
+        ? typedGames
+        : typedGames.filter((game) => (game.releaseStatus ?? 'released') === activeStatus)
+    // Год выхода: можно задать диапазон «от–до» или выбрать один год
+    // (одинаковые значения в обоих полях)
+    const yearGames = statusGames.filter((game) => {
+      if (yearFrom === null && yearTo === null) return true
+      if (!game.releaseYear) return false
+      if (yearFrom !== null && game.releaseYear < yearFrom) return false
+      if (yearTo !== null && game.releaseYear > yearTo) return false
+      return true
+    })
+    const genreBaseCount = yearGames.length
 
-    const catCounts = categories.reduce((acc, item) => {
-      acc[item] =
-        item === 'Все игры'
-          ? typedGames.length
-          : typedGames.filter((game) => game.category === item).length
+    const genreCounts = genres.reduce((acc, genre) => {
+      acc[genre] = yearGames.filter((game) => (game.genres ?? [game.category]).includes(genre))
+        .length
       return acc
     }, {})
 
-    const result = typedGames
-      .filter((game) => category === 'Все игры' || game.category === category)
+    const result = yearGames
+      .filter(
+        (game) =>
+          activeGenres.length === 0 ||
+          activeGenres.some((genre) =>
+            (game.genres ?? [game.category]).includes(genre),
+          ),
+      )
       .sort((a, b) => {
+        if (sort === 'new') {
+          // Игры из сида без даты сохраняют исходный порядок каталога
+          const dateA = a.createdAt ?? ''
+          const dateB = b.createdAt ?? ''
+          if (dateA !== dateB) return dateB.localeCompare(dateA)
+          return 0
+        }
         if (sort === 'price') return minPriceFor(a, activeType) - minPriceFor(b, activeType)
         if (sort === 'rating') return b.rating - a.rating
         return b.reviews - a.reviews
       })
 
-    return { filteredGames: result, typeCounts: counts, categoryCounts: catCounts }
-  }, [activeType, category, games, query, sort])
+    return { filteredGames: result, typeCounts: counts, genreCounts, genreBaseCount }
+  }, [activeGenres, activeStatus, activeType, games, query, sort, yearFrom, yearTo])
 
   const handleQueryChange = (value) => {
     const next = new URLSearchParams(searchParams)
@@ -94,20 +154,51 @@ export default function Catalog() {
     setFiltersOpen(false)
   }
 
-  const handleCategoryChange = (item) => {
-    setCategory(item)
-    setFiltersOpen(false)
+  const toggleGenre = (genre) => {
+    const nextGenres = activeGenres.includes(genre)
+      ? activeGenres.filter((item) => item !== genre)
+      : [...activeGenres, genre]
+    const next = new URLSearchParams(searchParams)
+    if (nextGenres.length) next.set('genre', nextGenres.join(','))
+    else next.delete('genre')
+    setSearchParams(next, { replace: true })
+  }
+
+  const handleStatusChange = (status) => {
+    const next = new URLSearchParams(searchParams)
+    if (status === 'all') next.delete('status')
+    else next.set('status', status)
+    setSearchParams(next, { replace: true })
+  }
+
+  const handleYearChange = (field, value) => {
+    const next = new URLSearchParams(searchParams)
+    if (value) next.set(field, value)
+    else next.delete(field)
+    // Не даём выставить перевёрнутый диапазон: «от» больше «до»
+    const from = Number(next.get('yearFrom') || 0)
+    const to = Number(next.get('yearTo') || 0)
+    if (from && to && from > to) {
+      if (field === 'yearFrom') next.set('yearTo', String(from))
+      else next.set('yearFrom', String(to))
+    }
+    setSearchParams(next, { replace: true })
   }
 
   const resetFilters = () => {
-    setCategory('Все игры')
     setSort('popular')
     setSearchParams({}, { replace: true })
     setFiltersOpen(false)
   }
 
   const filtersActive =
-    query.trim() !== '' || activeType !== 'all' || category !== 'Все игры' || sort !== 'popular'
+    query.trim() !== '' ||
+    activeType !== 'all' ||
+    activeGenres.length > 0 ||
+    activeStatus !== 'all' ||
+    yearFrom !== null ||
+    yearTo !== null ||
+    sort !== 'popular'
 
   return (
     <div className="page">
@@ -124,9 +215,13 @@ export default function Catalog() {
           </span>
           <h1>Каталог игровых товаров</h1>
           <p>
-            Выберите игру и нужный товар: игровая валюта, подписки и пропуска или скины. Цены
-            фиксированные, доставка — от 1 минуты, оплата картой, СБП или криптовалютой.
+            Выберите игру и нужный товар: игровая валюта, подписки, скины или лицензионные ключи
+            активации. Цены фиксированные, доставка — от 1 минуты, оплата картой, СБП или
+            криптовалютой.
           </p>
+          <Link to="/finder" className="btn btn-primary finder-cta">
+            <Icon name="sparkles" size={16} /> Не знаете, что выбрать? Подберёт нейросеть
+          </Link>
         </div>
       </section>
 
@@ -184,21 +279,104 @@ export default function Catalog() {
                 </div>
 
                 <div className="filter-group">
-                  <span className="filter-label">Категория</span>
-                  <div className="filter-options" role="radiogroup" aria-label="Категория игры">
-                    {categories.map((item) => {
-                      const active = category === item
+                  <span className="filter-label">
+                    Жанр{activeGenres.length > 1 ? ` · выбрано ${activeGenres.length}` : ''}
+                  </span>
+                  <div className="filter-options" role="group" aria-label="Жанр игры">
+                    <button
+                      type="button"
+                      aria-pressed={activeGenres.length === 0}
+                      className={`filter-option${activeGenres.length === 0 ? ' active' : ''}`}
+                      onClick={() =>
+                        setSearchParams(
+                          (current) => {
+                            const next = new URLSearchParams(current)
+                            next.delete('genre')
+                            return next
+                          },
+                          { replace: true },
+                        )
+                      }
+                    >
+                      <span>Все жанры</span>
+                      <span className="filter-count">{genreBaseCount}</span>
+                    </button>
+                    {genres.map((genre) => {
+                      const active = activeGenres.includes(genre)
                       return (
                         <button
-                          key={item}
+                          key={genre}
                           type="button"
+                          aria-pressed={active}
+                          className={`filter-option${active ? ' active' : ''}`}
+                          onClick={() => toggleGenre(genre)}
+                        >
+                          <span>{genre}</span>
+                          <span className="filter-count">{genreCounts[genre] ?? 0}</span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+
+                <div className="filter-group">
+                  <span className="filter-label">
+                    Год выхода
+                    {yearFrom !== null && yearFrom === yearTo ? ` · ${yearFrom}` : ''}
+                  </span>
+                  <div className="year-filter">
+                    <label className="sort-select side">
+                      <select
+                        aria-label="Год выхода от"
+                        value={yearFrom ?? ''}
+                        onChange={(event) => handleYearChange('yearFrom', event.target.value)}
+                      >
+                        <option value="">От</option>
+                        {years.map((year) => (
+                          <option key={year} value={year}>
+                            {year}
+                          </option>
+                        ))}
+                      </select>
+                      <Icon name="chevronDown" size={16} />
+                    </label>
+                    <label className="sort-select side">
+                      <select
+                        aria-label="Год выхода до"
+                        value={yearTo ?? ''}
+                        onChange={(event) => handleYearChange('yearTo', event.target.value)}
+                      >
+                        <option value="">До</option>
+                        {years.map((year) => (
+                          <option key={year} value={year}>
+                            {year}
+                          </option>
+                        ))}
+                      </select>
+                      <Icon name="chevronDown" size={16} />
+                    </label>
+                  </div>
+                </div>
+
+                <div className="filter-group">
+                  <span className="filter-label">Статус релиза</span>
+                  <div className="filter-options" role="radiogroup" aria-label="Статус релиза">
+                    {[
+                      { id: 'all', label: 'Все игры' },
+                      { id: 'released', label: 'Вышедшие' },
+                      { id: 'preorder', label: 'Предзаказы' },
+                    ].map((option) => {
+                      const active = activeStatus === option.id
+                      return (
+                        <button
+                          key={option.id}
+                          type="button"
+                          className={`filter-option${active ? ' active' : ''}`}
                           role="radio"
                           aria-checked={active}
-                          className={`filter-option${active ? ' active' : ''}`}
-                          onClick={() => handleCategoryChange(item)}
+                          onClick={() => handleStatusChange(option.id)}
                         >
-                          <span>{item}</span>
-                          <span className="filter-count">{categoryCounts[item] ?? 0}</span>
+                          {option.label}
                         </button>
                       )
                     })}

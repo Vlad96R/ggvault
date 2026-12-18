@@ -1,11 +1,32 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import Accordion from '../components/Accordion.jsx'
+import CountdownBanner from '../components/CountdownBanner.jsx'
 import GameCard from '../components/GameCard.jsx'
 import Icon from '../components/Icon.jsx'
-import { faq, reviews } from '../data/games.js'
+import { faq, reviews as demoReviews } from '../data/games.js'
 import { useStore } from '../store/context.js'
-import { formatNumber } from '../utils/format.js'
+import { formatNumber, plural } from '../utils/format.js'
+
+const reviewDate = new Intl.DateTimeFormat('ru-RU', {
+  day: 'numeric',
+  month: 'long',
+})
+
+const MAX_REVIEWS = 6
+
+// Сортировка витрины отзывов: по новизне (по умолчанию), по старине или по оценке
+const reviewSorts = [
+  { id: 'new', label: 'Сначала новые' },
+  { id: 'old', label: 'Сначала старые' },
+  { id: 'rating', label: 'Сначала с высокой оценкой' },
+]
+
+const reviewSortIcons = {
+  new: 'clock',
+  old: 'refresh',
+  rating: 'star',
+}
 
 const quickGames = [
   { id: 'fortnite', label: 'Fortnite' },
@@ -25,7 +46,7 @@ const steps = [
   {
     icon: 'search',
     title: 'Выберите игру и пакет',
-    text: 'В каталоге более 12 популярных проектов: от Fortnite до Genshin Impact. Цены фиксированные, без скрытых комиссий.',
+    text: 'В каталоге более 100 популярных проектов — от Fortnite до Elden Ring. Цены фиксированные, без скрытых комиссий.',
   },
   {
     icon: 'card',
@@ -63,7 +84,7 @@ const advantages = [
   {
     icon: 'refresh',
     title: 'Возврат средств',
-    text: 'Если валюту не удалось зачислить — вернём деньги в течение 24 часов.',
+    text: 'Если товар не удалось выдать — вернём деньги в течение 24 часов.',
   },
   {
     icon: 'lock',
@@ -74,8 +95,40 @@ const advantages = [
 
 export default function Home() {
   const [query, setQuery] = useState('')
+  const [reviewSort, setReviewSort] = useState('new')
   const navigate = useNavigate()
-  const { pushToast, games } = useStore()
+  const {
+    pushToast,
+    games,
+    reviews: liveReviews,
+    reviewsTotal,
+    refreshReviews,
+  } = useStore()
+
+  // Сортировку считает сервер: при смене варианта перечитываем ленту.
+  // Демо-отзывы добирают витрину, пока реальных отзывов мало, и всегда идут
+  // после них — серверный порядок сохраняется.
+  const changeReviewSort = (nextSort) => {
+    if (nextSort === reviewSort) return
+    setReviewSort(nextSort)
+    refreshReviews(nextSort).catch(() => {})
+  }
+
+  const showcaseReviews = useMemo(() => {
+    const merged = [
+      ...liveReviews.map((review) => ({
+        key: `live-${review.id}`,
+        name: review.author || 'Покупатель',
+        game: review.games?.length ? review.games.join(', ') : 'GGVAULT',
+        date: reviewDate.format(new Date(review.createdAt)),
+        rating: review.rating,
+        text: review.text,
+        live: true,
+      })),
+      ...demoReviews.map((review) => ({ ...review, key: review.name })),
+    ]
+    return merged.slice(0, MAX_REVIEWS)
+  }, [liveReviews])
 
   const submitSearch = (event) => {
     event.preventDefault()
@@ -186,7 +239,10 @@ export default function Home() {
               <span className="stars">★★★★★</span>
               <div>
                 <b>4.9 из 5</b>
-                <span>12 480 отзывов</span>
+                <span>
+                  {formatNumber(reviewsTotal)}{' '}
+                  {plural(reviewsTotal, 'отзыв', 'отзыва', 'отзывов')}
+                </span>
               </div>
             </div>
 
@@ -223,6 +279,8 @@ export default function Home() {
           </dl>
         </div>
       </section>
+
+      <CountdownBanner />
 
       <section className="section" id="popular">
         <div className="container">
@@ -328,9 +386,27 @@ export default function Home() {
               </span>
             </div>
           </div>
+          <div className="reviews-toolbar">
+            <span className="reviews-toolbar-label">Сортировка</span>
+            <div className="reviews-sort" role="radiogroup" aria-label="Сортировка отзывов">
+              {reviewSorts.map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={reviewSort === option.id}
+                  className={`reviews-sort-btn${reviewSort === option.id ? ' active' : ''}`}
+                  onClick={() => changeReviewSort(option.id)}
+                >
+                  <Icon name={reviewSortIcons[option.id]} size={13} />
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          </div>
           <div className="reviews-grid">
-            {reviews.map((review) => (
-              <article className="review-card" key={review.name}>
+            {showcaseReviews.map((review) => (
+              <article className="review-card" key={review.key}>
                 <div className="review-head">
                   <span className="review-avatar">{review.name.charAt(0)}</span>
                   <div>

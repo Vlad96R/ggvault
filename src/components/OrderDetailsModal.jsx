@@ -1,8 +1,9 @@
 import { useEffect } from 'react'
 import Icon from './Icon.jsx'
+import OrderKeyList from './OrderKeyList.jsx'
 import { productTypes } from '../data/games.js'
 import { actionLabels, orderStatuses } from '../data/orderStatuses.js'
-import { formatDate, formatPrice, formatTime, itemName } from '../utils/format.js'
+import { formatDate, formatPrice, itemName } from '../utils/format.js'
 
 const productTypeBadges = Object.fromEntries(
   productTypes.map((type) => [type.id, { label: type.short, title: type.label }]),
@@ -102,6 +103,12 @@ export default function OrderDetailsModal({ order, onClose }) {
                 <dt>Итого</dt>
                 <dd>{formatPrice(order.total)}</dd>
               </div>
+              {order.loyaltyEarned > 0 && (
+                <div className="summary-loyalty">
+                  <dt>Баллы лояльности</dt>
+                  <dd>+{order.loyaltyEarned} ({order.loyaltyPercent}%)</dd>
+                </div>
+              )}
             </dl>
           </section>
 
@@ -142,6 +149,8 @@ export default function OrderDetailsModal({ order, onClose }) {
               )}
             </div>
           </section>
+
+          <OrderKeyList order={order} />
 
           {order.deliveryScreenshots?.length > 0 && (
             <section className="order-modal-section">
@@ -208,6 +217,20 @@ export default function OrderDetailsModal({ order, onClose }) {
                       Рассмотрен {formatDate(order.returnRejectedAt)}
                     </small>
                   )}
+                </div>
+              </div>
+            </section>
+          )}
+
+          {order.review && (
+            <section className="order-modal-section">
+              <div className="order-review-note">
+                <Icon name="star" size={15} />
+                <div>
+                  <b>Ваш отзыв</b>
+                  <span className="stars">{'★'.repeat(order.review.rating)}</span>
+                  <p>«{order.review.text}»</p>
+                  <small>Оставлен {formatDate(order.review.createdAt)}</small>
                 </div>
               </div>
             </section>

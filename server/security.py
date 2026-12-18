@@ -19,3 +19,20 @@ def verify_password(password: str, stored: str) -> bool:
 
 def create_token() -> str:
     return secrets.token_hex(32)
+
+
+# Короткие одноразовые коды (подтверждение e-mail, капча, резервные коды):
+# быстрый sha256 с солью вместо PBKDF2 — лимит попыток и срок жизни не дают
+# подобрать код даже при утечке таблицы.
+def hash_code(code: str, salt: str | None = None) -> str:
+    salt = salt or secrets.token_hex(8)
+    digest = hashlib.sha256(salt.encode() + code.strip().encode()).hexdigest()
+    return f"{salt}${digest}"
+
+
+def verify_code(code: str, stored: str) -> bool:
+    try:
+        salt, _ = stored.split("$", 1)
+    except ValueError:
+        return False
+    return secrets.compare_digest(hash_code(code, salt), stored)
