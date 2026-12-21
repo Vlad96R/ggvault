@@ -8,6 +8,7 @@ import io
 import json
 import math
 import os
+from pathlib import Path
 import random
 import re
 import secrets
@@ -36,7 +37,7 @@ from .catalog import (
     list_promos,
     remove_promo,
 )
-from .database import Base, SessionLocal, engine, get_db
+from .database import DB_PATH, Base, SessionLocal, engine, get_db
 from .mail import send_email
 from .models import (
     AiConnection,
@@ -3242,6 +3243,17 @@ def ensure_reviews_schema() -> None:
 
 
 def seed() -> None:
+    if os.environ.get("GGVAULT_FRESH_DB") == "1":
+        # e2e: начинаем с пустой базы. Удаляем файлы прошлого прогона здесь,
+        # при старте сервера, — это последний безопасный момент. Очистка в
+        # playwright.config/globalSetup не подходит: она выполняется после
+        # поднятия webServer и стирает уже засеянную базу (на Linux файлы
+        # удаляются даже при открытых дескрипторах, на Windows — блокируются).
+        for suffix in ("", "-wal", "-shm"):
+            try:
+                Path(str(DB_PATH) + suffix).unlink(missing_ok=True)
+            except OSError:
+                pass
     Base.metadata.create_all(engine)
     ensure_game_columns()
     ensure_ai_prompt_column()

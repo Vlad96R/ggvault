@@ -11,7 +11,6 @@ const DB_PATH = path.join(os.tmpdir(), 'ggvault-e2e.db')
 
 export default defineConfig({
   testDir: './e2e',
-  globalSetup: './e2e-global-setup.js',
   timeout: 30_000,
   expect: { timeout: 7_000 },
   fullyParallel: false,
@@ -31,6 +30,9 @@ export default defineConfig({
       env: {
         ...process.env,
         GGVAULT_DB_PATH: DB_PATH,
+        // Пустая база на каждый прогон: сервер сам удаляет файлы прошлого
+        // запуска при старте (см. seed() в server/main.py)
+        GGVAULT_FRESH_DB: '1',
         GGVAULT_DISABLE_RATELIMIT: '1',
         GGVAULT_DISABLE_CAPTCHA: '1',
         GGVAULT_DISABLE_EMAIL_VERIFICATION: '1',
