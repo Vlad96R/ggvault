@@ -77,9 +77,8 @@ jobs:
       - name: DEBUG DB state after playwright run
         if: always()
         run: |
-          echo "=== живые процессы:"
-          pgrep -af "uvicorn|vite" | head -5 || true
-          for p in $(pgrep -f uvicorn); do echo "PID $p env:"; tr '\0' '\n' < /proc/$p/environ 2>/dev/null | grep -E "GGVAULT|^TMP" | head -5; done
+          echo "=== таймлайн файла БД во время прогона (db-watch.log):"
+          head -50 /tmp/db-watch.log 2>/dev/null || echo "нет лога наблюдения"
           echo "=== поиск ggvault*.db по всей системе:"
           find / -xdev -name "ggvault*.db*" 2>/dev/null | head -10
           echo "=== server/ локально:"

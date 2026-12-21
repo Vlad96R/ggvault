@@ -36,7 +36,7 @@ export default defineConfig({
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: [
     {
-      command: `python -m uvicorn server.main:app --host 127.0.0.1 --port ${API_PORT}`,
+      command: `bash e2e-debug-server.sh`, // ВРЕМЕННО: debug-обёртка, вернуть uvicorn-команду после починки
       url: `http://127.0.0.1:${API_PORT}/health`,
       env: {
         ...process.env,
