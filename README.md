@@ -153,16 +153,21 @@ IP определяется автоматически, но поле можно
 серверы при закрытии лаунчера» включена по умолчанию: закрытие окна гасит
 запущенные серверы.
 
-### Тестовые аккаунты
+### Демо-аккаунты
 
-| Роль      | E-mail            | Пароль     |
-| --------- | ----------------- | ---------- |
-| admin     | admin@ggvault.ru  | admin2026  |
-| operator  | anna@ggvault.ru   | anna2026   |
-| operator  | maksim@ggvault.ru | maksim2026 |
-| operator  | irina@ggvault.ru  | irina2026  |
-| booster   | booster@ggvault.ru | booster2026 |
-| клиент    | alice@example.com | alice2026  |
+При первом запуске база заполняется демо-аккаунтами: сотрудники
+`admin@ggvault.ru`, `anna@ggvault.ru`, `maksim@ggvault.ru`, `irina@ggvault.ru`,
+исполнитель `booster@ggvault.ru` и клиент `alice@example.com`.
+
+Пароли в репозиторий не входят. При создании базы на локальной машине они
+генерируются случайно и печатаются в консоль сервера. Чтобы задать свои
+значения (например, для тестов), используйте переменные окружения:
+
+| Переменная                    | Чьи пароли                                    |
+| ----------------------------- | --------------------------------------------- |
+| `GGVAULT_DEMO_STAFF_PASSWORD` | все сотрудники (admin, anna, maksim, irina)   |
+| `GGVAULT_DEMO_BOOSTER_PASSWORD` | исполнитель booster@ggvault.ru              |
+| `GGVAULT_DEMO_CLIENT_PASSWORD`  | демо-клиент alice@example.com               |
 
 ## Тесты
 

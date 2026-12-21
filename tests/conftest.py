@@ -18,6 +18,10 @@ os.environ["GGVAULT_DB_PATH"] = str(Path(_TMP_DB_DIR.name) / "test.db")
 os.environ["GGVAULT_DISABLE_RATELIMIT"] = "1"
 os.environ["GGVAULT_DISABLE_CAPTCHA"] = "1"
 os.environ["GGVAULT_DISABLE_EMAIL_VERIFICATION"] = "1"
+# Детерминированные пароли демо-аккаунтов вместо случайных из seed()
+os.environ["GGVAULT_DEMO_STAFF_PASSWORD"] = "staff-demo-pass"
+os.environ["GGVAULT_DEMO_BOOSTER_PASSWORD"] = "booster2026"
+os.environ["GGVAULT_DEMO_CLIENT_PASSWORD"] = "client-demo-pass"
 
 from fastapi.testclient import TestClient  # noqa: E402
 
@@ -78,7 +82,7 @@ def user(client, unique_email):
 @pytest.fixture(scope="session")
 def admin_token(client):
     response = client.post(
-        "/api/login", json={"email": "admin@ggvault.ru", "password": "admin2026"}
+        "/api/login", json={"email": "admin@ggvault.ru", "password": "staff-demo-pass"}
     )
     assert response.status_code == 200, response.text
     return response.json()["token"]
@@ -87,7 +91,7 @@ def admin_token(client):
 @pytest.fixture(scope="session")
 def operator_token(client):
     response = client.post(
-        "/api/login", json={"email": "anna@ggvault.ru", "password": "anna2026"}
+        "/api/login", json={"email": "anna@ggvault.ru", "password": "staff-demo-pass"}
     )
     assert response.status_code == 200, response.text
     return response.json()["token"]

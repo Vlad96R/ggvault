@@ -122,7 +122,7 @@ test('operator queue receives only explicit support requests', async ({ page, re
   await register(page, { name: 'Chat User', email, password: 'secret123' })
 
   const login = await request.post('/api/login', {
-    data: { email: 'anna@ggvault.ru', password: 'anna2026' },
+    data: { email: 'anna@ggvault.ru', password: 'staff-demo-pass' },
   })
   expect(login.ok()).toBeTruthy()
   const { token } = await login.json()

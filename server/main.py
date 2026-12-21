@@ -139,12 +139,27 @@ BACKUP_CODES_COUNT = 8  # резервных кодов выдаётся при 
 CAPTCHA_NUMBERS_MIN, CAPTCHA_NUMBERS_MAX = 3, 12
 SMTP_CONFIGURED = bool((os.environ.get("GGVAULT_SMTP_HOST") or "").strip())
 
+def _demo_password(env_name: str) -> str:
+    """Пароль демо-аккаунта: из GGVAULT_DEMO_* окружения, иначе случайный.
+
+    В публичном репозитории паролей быть не должно: без переменной окружения
+    генерируется случайный и печатается в консоль при первом заполнении базы.
+    Тесты и e2e фиксируют свои значения через окружение.
+    """
+    value = (os.environ.get(env_name) or "").strip()
+    return value or secrets.token_urlsafe(9)
+
+
+_DEMO_STAFF_PASSWORD = _demo_password("GGVAULT_DEMO_STAFF_PASSWORD")
+_DEMO_BOOSTER_PASSWORD = _demo_password("GGVAULT_DEMO_BOOSTER_PASSWORD")
+_DEMO_CLIENT_PASSWORD = _demo_password("GGVAULT_DEMO_CLIENT_PASSWORD")
+
 # Сидированные аккаунты сотрудников: [name, email, password, role, title, color]
 STAFF_SEED = [
-    ("Владислав Орлов", "admin@ggvault.ru", "admin2026", "admin", "Старший администратор", "#a78bfa"),
-    ("Анна Соколова", "anna@ggvault.ru", "anna2026", "operator", "Оператор поддержки", "#22d3ee"),
-    ("Максим Лебедев", "maksim@ggvault.ru", "maksim2026", "operator", "Оператор поддержки", "#34d399"),
-    ("Ирина Морозова", "irina@ggvault.ru", "irina2026", "operator", "Оператор поддержки", "#fbbf24"),
+    ("Владислав Орлов", "admin@ggvault.ru", _DEMO_STAFF_PASSWORD, "admin", "Старший администратор", "#a78bfa"),
+    ("Анна Соколова", "anna@ggvault.ru", _DEMO_STAFF_PASSWORD, "operator", "Оператор поддержки", "#22d3ee"),
+    ("Максим Лебедев", "maksim@ggvault.ru", _DEMO_STAFF_PASSWORD, "operator", "Оператор поддержки", "#34d399"),
+    ("Ирина Морозова", "irina@ggvault.ru", _DEMO_STAFF_PASSWORD, "operator", "Оператор поддержки", "#fbbf24"),
 ]
 
 
@@ -3278,23 +3293,27 @@ def seed() -> None:
                 User(
                     name="Алиса Кузнецова",
                     email="alice@example.com",
-                    password_hash=hash_password("alice2026"),
+                    password_hash=hash_password(_DEMO_CLIENT_PASSWORD),
                     role="user",
                 )
             )
             db.commit()
             print("База заполнена: 4 сотрудника, 1 демо-клиент")
+            if not (os.environ.get("GGVAULT_DEMO_STAFF_PASSWORD") or "").strip():
+                print(f"  Пароль сотрудников (admin@ggvault.ru и др.): {_DEMO_STAFF_PASSWORD}")
+            if not (os.environ.get("GGVAULT_DEMO_CLIENT_PASSWORD") or "").strip():
+                print(f"  Пароль клиента (alice@example.com): {_DEMO_CLIENT_PASSWORD}")
         # Демо-исполнитель прокачки добавляется идемпотентно — база могла быть создана раньше
         if not db.scalar(select(User).where(User.email == BOOSTER_EMAIL)):
             db.add(
                 User(
                     name="Тимур Гусев",
                     email=BOOSTER_EMAIL,
-                    password_hash=hash_password("booster2026"),
+                    password_hash=hash_password(_DEMO_BOOSTER_PASSWORD),
                     role="booster",
                     title="Исполнитель · Прокачка аккаунтов",
                     color="#f472b6",
                 )
             )
             db.commit()
-            print("Добавлен демо-исполнитель: booster@ggvault.ru / booster2026")
+            print(f"Добавлен демо-исполнитель: {BOOSTER_EMAIL} / {_DEMO_BOOSTER_PASSWORD}")

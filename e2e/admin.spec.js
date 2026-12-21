@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test'
 import { login } from './helpers.js'
 
 test('admin signs in and sees every admin section', async ({ page }) => {
-  await login(page, 'admin@ggvault.ru', 'admin2026')
+  await login(page, 'admin@ggvault.ru', 'staff-demo-pass')
 
   await expect(page).toHaveURL(/\/admin$/)
   await expect(page.getByRole('heading', { name: 'Центр заказов' })).toBeVisible()
@@ -12,7 +12,7 @@ test('admin signs in and sees every admin section', async ({ page }) => {
 })
 
 test('operator opens the orders queue and chat, but not admin tabs', async ({ page }) => {
-  await login(page, 'anna@ggvault.ru', 'anna2026')
+  await login(page, 'anna@ggvault.ru', 'staff-demo-pass')
   await expect(page).toHaveURL(/\/admin$/)
   await expect(page.getByRole('heading', { name: 'Центр заказов' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Обращения из чата' })).toBeVisible()
@@ -34,7 +34,7 @@ test('booster opens the boost queue without chat or admin tabs', async ({ page }
 })
 
 test('operator cannot drag the chat panel in the orders center', async ({ page }) => {
-  await login(page, 'anna@ggvault.ru', 'anna2026')
+  await login(page, 'anna@ggvault.ru', 'staff-demo-pass')
   await expect(page).toHaveURL(/\/admin$/)
 
   const panel = page.locator('.admin-chat-panel')
@@ -94,7 +94,7 @@ test('staff can drag the chat alerts window and its position persists', async ({
   expect(created.ok()).toBeTruthy()
   const chatCode = (await created.json()).request.id
 
-  await login(page, 'anna@ggvault.ru', 'anna2026')
+  await login(page, 'anna@ggvault.ru', 'staff-demo-pass')
   await expect(page).toHaveURL(/\/admin$/)
   await page.goto('/')
 
@@ -138,7 +138,7 @@ test('staff can drag the chat alerts window and its position persists', async ({
 
   // Убираем тестовое обращение из очереди, чтобы оно не мешало другим тестам
   const loginResponse = await request.post('/api/login', {
-    data: { email: 'anna@ggvault.ru', password: 'anna2026' },
+    data: { email: 'anna@ggvault.ru', password: 'staff-demo-pass' },
   })
   const { token } = await loginResponse.json()
   const reply = await request.patch(`/api/chat/requests/${chatCode}`, {
@@ -191,7 +191,7 @@ test('booster can return the chat alerts window to its starting spot', async ({
 
   // Убираем тестовое обращение из очереди, чтобы оно не мешало другим тестам
   const loginResponse = await request.post('/api/login', {
-    data: { email: 'anna@ggvault.ru', password: 'anna2026' },
+    data: { email: 'anna@ggvault.ru', password: 'staff-demo-pass' },
   })
   const { token } = await loginResponse.json()
   const reply = await request.patch(`/api/chat/requests/${chatCode}`, {
@@ -248,7 +248,7 @@ test('admin picks a game for the release countdown and it shows on home', async 
   page,
   request,
 }) => {
-  await login(page, 'admin@ggvault.ru', 'admin2026')
+  await login(page, 'admin@ggvault.ru', 'staff-demo-pass')
   await expect(page).toHaveURL(/\/admin$/)
 
   await page.getByRole('tab', { name: /Игры/ }).click()
@@ -267,7 +267,7 @@ test('admin picks a game for the release countdown and it shows on home', async 
 
   // Чистим настройку, чтобы не влиять на другие тесты
   const loginResponse = await request.post('/api/login', {
-    data: { email: 'admin@ggvault.ru', password: 'admin2026' },
+    data: { email: 'admin@ggvault.ru', password: 'staff-demo-pass' },
   })
   const { token } = await loginResponse.json()
   const cleared = await request.delete('/api/countdown', {

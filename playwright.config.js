@@ -33,6 +33,10 @@ export default defineConfig({
         // Пустая база на каждый прогон: сервер сам удаляет файлы прошлого
         // запуска при старте (см. seed() в server/main.py)
         GGVAULT_FRESH_DB: '1',
+        // Детерминированные пароли демо-аккаунтов для e2e
+        GGVAULT_DEMO_STAFF_PASSWORD: 'staff-demo-pass',
+        GGVAULT_DEMO_BOOSTER_PASSWORD: 'booster2026',
+        GGVAULT_DEMO_CLIENT_PASSWORD: 'alice2026',
         GGVAULT_DISABLE_RATELIMIT: '1',
         GGVAULT_DISABLE_CAPTCHA: '1',
         GGVAULT_DISABLE_EMAIL_VERIFICATION: '1',

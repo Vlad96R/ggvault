@@ -59,7 +59,7 @@ test('customer leaves a review only after the order is delivered', async ({ page
 
   // Администратор отмечает заказ доставленным.
   const adminLogin = await request.post('/api/login', {
-    data: { email: 'admin@ggvault.ru', password: 'admin2026' },
+    data: { email: 'admin@ggvault.ru', password: 'staff-demo-pass' },
   })
   const { token: adminToken } = await adminLogin.json()
   const delivered = await request.patch(`/api/orders/${order.id}`, {
