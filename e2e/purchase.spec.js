@@ -79,8 +79,8 @@ test('customer leaves a review only after the order is delivered', async ({ page
   // Один отзыв на заказ — повторно кнопка не появляется.
   await expect(page.getByRole('button', { name: 'Оставить отзыв' })).toHaveCount(0)
 
-  // Отзыв покупателя виден на главной странице в блоке «Отзывы».
-  await page.goto('/')
+  // Отзыв покупателя виден на отдельной странице «Отзывы».
+  await page.goto('/reviews')
   const reviewsBlock = page.locator('#reviews')
   await expect(reviewsBlock).toContainText('Всё пришло быстро, спасибо!')
   await expect(reviewsBlock).toContainText('Review Player')

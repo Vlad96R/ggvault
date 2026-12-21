@@ -456,19 +456,6 @@ def test_operator_cannot_manage_admin_sections(client: TestClient, operator_head
     suffix = uuid.uuid4().hex[:8]
     forbidden_posts = [
         ("/api/staff", staff_payload("booster", f"op-denied-{suffix}@example.com")),
-        (
-            "/api/games",
-            {
-                "title": f"Op Denied {suffix}",
-                "currency": "Ключ",
-                "category": "Test",
-                "products": [{"type": "key", "label": "Ключ", "price": 100}],
-            },
-        ),
-        (
-            "/api/games/fortnite/products",
-            {"type": "skin", "label": f"Op denied {suffix}", "price": 100},
-        ),
         ("/api/promos", {"code": f"O{suffix.upper()}", "discount": 0.1}),
         (
             "/api/ai/connections",
@@ -707,19 +694,6 @@ def test_booster_chat_read_only_and_no_admin_actions(
     suffix = uuid.uuid4().hex[:8]
     forbidden_posts = [
         ("/api/staff", staff_payload("operator", f"boost-denied-{suffix}@example.com")),
-        (
-            "/api/games",
-            {
-                "title": f"Boost Denied {suffix}",
-                "currency": "Ключ",
-                "category": "Test",
-                "products": [{"type": "key", "label": "Ключ", "price": 100}],
-            },
-        ),
-        (
-            "/api/games/fortnite/products",
-            {"type": "skin", "label": f"Boost denied {suffix}", "price": 100},
-        ),
         ("/api/promos", {"code": f"B{suffix.upper()}", "discount": 0.1}),
         (
             "/api/ai/connections",

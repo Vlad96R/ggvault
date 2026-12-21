@@ -44,13 +44,18 @@ export default function Login() {
     }
 
     setSubmitting(true)
-    const result = await login({ ...form, captcha })
+    const result = await login({ ...form, captcha, totpCode: twoFACode })
     setSubmitting(false)
 
     if (!result.ok) {
       if (result.twoFactorRequired) {
         setChallenge(result.challenge)
-        setErrors({})
+        if (result.message) {
+          setErrors({ code: result.message })
+          pushToast(result.message, 'error')
+        } else {
+          setErrors({})
+        }
         return
       }
       setErrors((prev) => ({ ...prev, [result.field]: result.message }))
@@ -83,37 +88,13 @@ export default function Login() {
 
   return (
     <div className="page">
-      <section className="page-head">
-        <div className="page-head-bg" aria-hidden="true" />
-        <div className="container">
-          <nav className="breadcrumbs" aria-label="Хлебные крошки">
-            <Link to="/">Главная</Link>
-            <span>/</span>
-            <span aria-current="page">Вход</span>
-          </nav>
-          <span className="eyebrow">Личный кабинет</span>
-          <h1>Вход в аккаунт</h1>
-          <p>
-            Войдите, чтобы видеть историю заказов и получать чеки на почту. Достаточно e-mail и
-            пароля, которые вы указали при регистрации.
-          </p>
-        </div>
-      </section>
-
       <section className="section auth-section">
         <div className="container auth-grid auth-grid-single">
+          <Link to="/" className="btn btn-ghost auth-back">
+            ← Вернуться на главную
+          </Link>
           {challenge ? (
             <form className="panel auth-panel" onSubmit={handle2FA} noValidate>
-              <div className="panel-head">
-                <div>
-                  <h2>Подтверждение входа</h2>
-                  <p className="muted">
-                    Пароль принят. Введите 6-значный код из приложения-аутентификатора или
-                    один из резервных кодов.
-                  </p>
-                </div>
-                <span className="step-chip">Шаг 2 из 2</span>
-              </div>
               <div className="auth-form">
                 <label className={`field${errors.code ? ' has-error' : ''}`}>
                   <span>Код подтверждения *</span>
@@ -128,7 +109,7 @@ export default function Login() {
                     autoFocus
                     aria-invalid={Boolean(errors.code)}
                   />
-                  {errors.code ? <small className="field-error">{errors.code}</small> : <small>Код действует 30 секунд — дождитесь нового, если не успели</small>}
+                  {errors.code ? <small className="field-error">{errors.code}</small> : null}
                 </label>
                 <button
                   type="submit"
@@ -156,14 +137,6 @@ export default function Login() {
             </form>
           ) : (
             <form className="panel auth-panel" onSubmit={handleSubmit} noValidate>
-              <div className="panel-head">
-                <div>
-                  <h2>Войти</h2>
-                  <p className="muted">Введите почту и пароль от аккаунта GGVAULT.</p>
-                </div>
-                <span className="step-chip">Постоянный клиент</span>
-              </div>
-
               <div className="auth-form">
                 <label className={`field${errors.email ? ' has-error' : ''}`}>
                   <span>E-mail *</span>
@@ -175,11 +148,7 @@ export default function Login() {
                     autoComplete="email"
                     aria-invalid={Boolean(errors.email)}
                   />
-                  {errors.email ? (
-                    <small className="field-error">{errors.email}</small>
-                  ) : (
-                    <small>Та же почта, что при регистрации.</small>
-                  )}
+                  {errors.email ? <small className="field-error">{errors.email}</small> : null}
                 </label>
 
                 <PasswordField
@@ -188,10 +157,31 @@ export default function Login() {
                   value={form.password}
                   onChange={(event) => updateField('password', event.target.value)}
                   error={errors.password}
-                  hint="Минимум 8 символов."
                   placeholder="Ваш пароль"
                   autoComplete="current-password"
                 />
+
+                <label className={`field${errors.code ? ' has-error' : ''}`}>
+                  <span>Код 2FA</span>
+                  <input
+                    value={twoFACode}
+                    onChange={(event) => {
+                      setTwoFACode(
+                        event.target.value
+                          .toUpperCase()
+                          .replace(/[^0-9A-Z-]/g, '')
+                          .slice(0, 9),
+                      )
+                      setErrors((prev) => ({ ...prev, code: undefined }))
+                    }}
+                    inputMode="numeric"
+                    maxLength={9}
+                    placeholder="6 цифр или XXXX-XXXX"
+                    autoComplete="one-time-code"
+                    aria-invalid={Boolean(errors.code)}
+                  />
+                  {errors.code ? <small className="field-error">{errors.code}</small> : null}
+                </label>
 
                 <CaptchaField
                   onChange={setCaptcha}
@@ -210,11 +200,6 @@ export default function Login() {
 
                 <p className="auth-switch">
                   Нет аккаунта? <Link to="/register">Зарегистрироваться</Link>
-                </p>
-
-                <p className="auth-staff-note">
-                  <Icon name="shield" size={15} />
-                  Сотрудник GGVAULT? Войдите рабочей почтой — откроется центр заказов.
                 </p>
               </div>
             </form>

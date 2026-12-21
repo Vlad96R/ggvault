@@ -10,12 +10,17 @@ export default function GameCard({ game, type }) {
   const typedProducts = type ? game.products.filter((product) => product.type === type) : []
   const products = typedProducts.length ? typedProducts : game.products
   const linkType = typedProducts.length && type !== 'currency' ? type : undefined
-  const minPrice = products.length ? Math.min(...products.map((product) => product.price)) : 0
+  // Товары с приостановленной продажей не участвуют в цене «от» и быстром добавлении
+  const activeProducts = products.filter((product) => !product.paused)
+  const priceProducts = activeProducts.length ? activeProducts : products
+  const minPrice = priceProducts.length
+    ? Math.min(...priceProducts.map((product) => product.price))
+    : 0
   const typeInfo = productTypes.find((item) => item.id === linkType)
   const subtitle = typeInfo && linkType !== 'currency' ? typeInfo.label : game.currency
 
-  // Если в карточке всего один товар — добавляем его в корзину плюсиком без перехода на страницу игры
-  const singleProduct = products.length === 1 ? products[0] : null
+  // Если в карточке всего один активный товар — добавляем его в корзину плюсиком без перехода на страницу игры
+  const singleProduct = products.length === 1 && !products[0].paused ? products[0] : null
   const isStaff = isStaffRole(user?.role)
 
   const handleQuickAdd = (event) => {
@@ -44,9 +49,6 @@ export default function GameCard({ game, type }) {
           </span>
         )}
         <span className="game-tag">{game.genres?.[0] ?? game.category}</span>
-        <span className="game-delivery">
-          <Icon name="bolt" size={12} /> {game.delivery}
-        </span>
         <span className="game-cover-glow" aria-hidden="true" />
       </div>
       <div className="game-body">

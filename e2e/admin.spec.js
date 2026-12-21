@@ -6,29 +6,33 @@ test('admin signs in and sees every admin section', async ({ page }) => {
 
   await expect(page).toHaveURL(/\/admin$/)
   await expect(page.getByRole('heading', { name: 'Центр заказов' })).toBeVisible()
-  for (const tab of ['Заказы', 'Сотрудники', 'Товары', 'Игры', 'Промокоды', 'Нейросети']) {
+  for (const tab of ['Заказы', 'Сотрудники', 'Игры', 'Ассортимент', 'Промокоды', 'Нейросети', 'Таблицы']) {
     await expect(page.getByRole('tab', { name: new RegExp(`^${tab}`) })).toBeVisible()
   }
 })
 
-test('operator opens the orders queue and chat, but not admin tabs', async ({ page }) => {
+test('operator opens the orders queue and chat, but not admin-only tabs', async ({ page }) => {
   await login(page, 'anna@ggvault.ru', 'staff-demo-pass')
   await expect(page).toHaveURL(/\/admin$/)
   await expect(page.getByRole('heading', { name: 'Центр заказов' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Обращения из чата' })).toBeVisible()
+  await expect(page.getByRole('tab', { name: /^Игры/ })).toBeVisible()
+  await expect(page.getByRole('tab', { name: /^Ассортимент/ })).toBeVisible()
 
-  for (const tab of ['Сотрудники', 'Товары', 'Игры', 'Промокоды', 'Нейросети']) {
+  for (const tab of ['Сотрудники', 'Промокоды', 'Нейросети']) {
     await expect(page.getByRole('tab', { name: new RegExp(`^${tab}`) })).toHaveCount(0)
   }
 })
 
-test('booster opens the boost queue without chat or admin tabs', async ({ page }) => {
+test('booster opens the boost queue without chat or admin-only tabs', async ({ page }) => {
   await login(page, 'booster@ggvault.ru', 'booster2026')
   await expect(page).toHaveURL(/\/admin$/)
   await expect(page.getByRole('heading', { name: 'Центр заказов' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Обращения из чата' })).toHaveCount(0)
+  await expect(page.getByRole('tab', { name: /^Игры/ })).toBeVisible()
+  await expect(page.getByRole('tab', { name: /^Ассортимент/ })).toBeVisible()
 
-  for (const tab of ['Сотрудники', 'Товары', 'Игры', 'Промокоды', 'Нейросети']) {
+  for (const tab of ['Сотрудники', 'Промокоды', 'Нейросети']) {
     await expect(page.getByRole('tab', { name: new RegExp(`^${tab}`) })).toHaveCount(0)
   }
 })
@@ -251,7 +255,7 @@ test('admin picks a game for the release countdown and it shows on home', async 
   await login(page, 'admin@ggvault.ru', 'staff-demo-pass')
   await expect(page).toHaveURL(/\/admin$/)
 
-  await page.getByRole('tab', { name: /Игры/ }).click()
+  await page.getByRole('tab', { name: /^Игры/ }).click()
   const form = page.locator('.countdown-admin-form')
   await expect(form).toBeVisible()
   await form.getByLabel('Игра для баннера *').selectOption('fortnite')

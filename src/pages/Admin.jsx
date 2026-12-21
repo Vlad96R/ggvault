@@ -54,7 +54,6 @@ const emptyGameForm = {
   releaseYear: '',
   releaseStatus: 'released',
   platform: '',
-  delivery: '',
   description: '',
   features: '',
   accentA: '#8b5cf6',
@@ -94,6 +93,12 @@ const emptyStaffForm = {
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
+const formatDbCell = (value) => {
+  if (value === null || value === undefined) return '—'
+  if (typeof value === 'boolean') return value ? 'да' : 'нет'
+  return String(value)
+}
+
 export default function Admin() {
   const {
     orders,
@@ -103,6 +108,10 @@ export default function Admin() {
     pushToast,
     createGame,
     createProduct,
+    updateGame,
+    deleteGame,
+    updateProduct,
+    deleteProduct,
     countdown,
     setCountdownConfig,
     clearCountdownConfig,
@@ -113,6 +122,8 @@ export default function Admin() {
     updateAiConnection,
     setActiveAiConnection,
     deleteAiConnection,
+    listAdminTables,
+    getAdminTable,
     createStaff,
     keyStock,
     refreshKeyStock,
@@ -144,9 +155,31 @@ export default function Admin() {
   const [productForm, setProductForm] = useState(emptyProductForm)
   const [productErrors, setProductErrors] = useState({})
   const [productBusy, setProductBusy] = useState(false)
+  // Модальное окно добавления товара (открывается кнопкой «Добавить товар»)
+  const [productCreateOpen, setProductCreateOpen] = useState(false)
+  // Поиск игры в поле «Игра»: ввод фильтрует выпадающий список
+  const [productGameSearch, setProductGameSearch] = useState('')
+  const [productGameOpen, setProductGameOpen] = useState(false)
   const [gameForm, setGameForm] = useState(emptyGameForm)
   const [gameErrors, setGameErrors] = useState({})
   const [gameBusy, setGameBusy] = useState(false)
+  // Модальное окно добавления игры (открывается кнопкой «Добавить игру»)
+  const [gameCreateOpen, setGameCreateOpen] = useState(false)
+  // Редактирование и удаление существующих игр (только админ)
+  const [gameListQuery, setGameListQuery] = useState('')
+  const [gameEdit, setGameEdit] = useState(null)
+  // Ввод своего жанра: можно выбрать из списка или вписать новый
+  const [gameGenreDraft, setGameGenreDraft] = useState('')
+  const [gameEditGenreDraft, setGameEditGenreDraft] = useState('')
+  const [gameEditErrors, setGameEditErrors] = useState({})
+  const [gameDeleteArm, setGameDeleteArm] = useState(null)
+  const [gameListBusy, setGameListBusy] = useState(false)
+  // Редактирование и удаление существующих товаров (только админ)
+  const [productListQuery, setProductListQuery] = useState('')
+  const [productEdit, setProductEdit] = useState(null)
+  const [productEditErrors, setProductEditErrors] = useState({})
+  const [productDeleteArm, setProductDeleteArm] = useState(null)
+  const [productListBusy, setProductListBusy] = useState(false)
   // Отсчёт до релиза: админ выбирает игру и дату релиза для баннера на главной
   // Пока пользователь не менял поля, форма отражает настройки с сервера
   const [countdownEdits, setCountdownEdits] = useState(null)
@@ -179,8 +212,31 @@ export default function Admin() {
   // Редактирование промпта у уже добавленного подключения
   const [aiPromptEdit, setAiPromptEdit] = useState(null)
   const [aiPromptDraft, setAiPromptDraft] = useState('')
+  // Замена API-ключа у активного подключения
+  const [aiKeyEdit, setAiKeyEdit] = useState(null)
+  const [aiKeyDraft, setAiKeyDraft] = useState('')
+  const [aiKeyError, setAiKeyError] = useState('')
   // Активный раздел админки: заказы, сотрудники, товары, игры, промокоды, нейросети
   const [adminTab, setAdminTab] = useState('orders')
+  // Просмотр таблиц БД (только админ): список таблиц и содержимое выбранной
+  const [dbTables, setDbTables] = useState([])
+  const [dbTableId, setDbTableId] = useState('')
+  const [dbTableData, setDbTableData] = useState(null)
+  const [dbTablesBusy, setDbTablesBusy] = useState(false)
+  const [dbTablesError, setDbTablesError] = useState('')
+  // Подробная информация о выбранной записи таблицы (модальное окно)
+  const [dbRecord, setDbRecord] = useState(null)
+  // Поиск, фильтры по столбцам и выбор отображаемых столбцов
+  const [dbSearch, setDbSearch] = useState('')
+  const [dbColumnFilters, setDbColumnFilters] = useState({})
+  const [dbHiddenColumns, setDbHiddenColumns] = useState([])
+  const [dbColumnsOpen, setDbColumnsOpen] = useState(false)
+  // Фильтр по датам: столбец и диапазон «с — по» (ISO-даты YYYY-MM-DD)
+  const [dbDateColumn, setDbDateColumn] = useState('')
+  const [dbDateFrom, setDbDateFrom] = useState('')
+  const [dbDateTo, setDbDateTo] = useState('')
+  // Сортировка: столбец и направление (asc — по возрастанию/А→Я, desc — наоборот)
+  const [dbSort, setDbSort] = useState(null)
   // Сотрудники: форма добавления аккаунта оператора, исполнителя или админа
   const [staffForm, setStaffForm] = useState(emptyStaffForm)
   const [staffErrors, setStaffErrors] = useState({})
@@ -208,6 +264,65 @@ export default function Admin() {
     const timer = window.setTimeout(() => setAiDeleteArm(null), 4000)
     return () => window.clearTimeout(timer)
   }, [aiDeleteArm])
+
+  useEffect(() => {
+    if (!gameDeleteArm) return undefined
+    const timer = window.setTimeout(() => setGameDeleteArm(null), 4000)
+    return () => window.clearTimeout(timer)
+  }, [gameDeleteArm])
+
+  useEffect(() => {
+    if (!productDeleteArm) return undefined
+    const timer = window.setTimeout(() => setProductDeleteArm(null), 4000)
+    return () => window.clearTimeout(timer)
+  }, [productDeleteArm])
+
+  // Вкладка «Таблицы»: при первом открытии загружаем список таблиц БД
+  useEffect(() => {
+    if (adminTab !== 'tables' || user?.role !== 'admin' || dbTables.length > 0) return undefined
+    let alive = true
+    const load = async () => {
+      setDbTablesBusy(true)
+      setDbTablesError('')
+      try {
+        const tables = await listAdminTables()
+        if (!alive) return
+        setDbTables(tables)
+        setDbTableId((prev) => prev || tables[0]?.id || '')
+      } catch (error) {
+        if (alive) setDbTablesError(error.message)
+      } finally {
+        if (alive) setDbTablesBusy(false)
+      }
+    }
+    load()
+    return () => {
+      alive = false
+    }
+  }, [adminTab, user?.role, dbTables.length, listAdminTables])
+
+  // Содержимое выбранной таблицы
+  useEffect(() => {
+    if (adminTab !== 'tables' || user?.role !== 'admin' || !dbTableId) return undefined
+    let alive = true
+    const load = async () => {
+      setDbTablesBusy(true)
+      setDbTablesError('')
+      setDbTableData(null)
+      try {
+        const data = await getAdminTable(dbTableId)
+        if (alive) setDbTableData(data)
+      } catch (error) {
+        if (alive) setDbTablesError(error.message)
+      } finally {
+        if (alive) setDbTablesBusy(false)
+      }
+    }
+    load()
+    return () => {
+      alive = false
+    }
+  }, [adminTab, user?.role, dbTableId, getAdminTable])
 
   const selectedRejectReason = findReturnRejectReason(rejectReasonId)
   const rejectCommentRequired = Boolean(selectedRejectReason?.commentRequired)
@@ -474,6 +589,23 @@ export default function Admin() {
     setProductErrors((prev) => ({ ...prev, [field]: undefined }))
   }
 
+  const handleProductGameInput = (value) => {
+    setProductGameSearch(value)
+    setProductGameOpen(true)
+    const match = games.find(
+      (game) => game.title.toLowerCase() === value.trim().toLowerCase(),
+    )
+    setProductForm((prev) => ({ ...prev, gameId: match ? match.id : '' }))
+    setProductErrors((prev) => ({ ...prev, gameId: undefined }))
+  }
+
+  const selectProductGame = (game) => {
+    setProductGameSearch(game.title)
+    setProductGameOpen(false)
+    setProductForm((prev) => ({ ...prev, gameId: game.id }))
+    setProductErrors((prev) => ({ ...prev, gameId: undefined }))
+  }
+
   const updateGameField = (field, value) => {
     setGameForm((prev) => ({ ...prev, [field]: value }))
     setGameErrors((prev) => ({ ...prev, [field]: undefined }))
@@ -489,6 +621,19 @@ export default function Admin() {
     setGameErrors((prev) => ({ ...prev, genres: undefined }))
   }
 
+  // Свой жанр: добавляется в выбранные и дальше сохраняется в каталоге,
+  // после сохранения игры появляется в общем списке жанров
+  const addGameGenre = () => {
+    const value = gameGenreDraft.trim()
+    if (!value) return
+    setGameForm((prev) => ({
+      ...prev,
+      genres: prev.genres.includes(value) ? prev.genres : [...prev.genres, value],
+    }))
+    setGameGenreDraft('')
+    setGameErrors((prev) => ({ ...prev, genres: undefined }))
+  }
+
   const validatePrice = (value) => Number.isInteger(Number(value)) && Number(value) > 0
 
   const productPayload = (form) => ({
@@ -499,6 +644,7 @@ export default function Admin() {
       : { label: form.label.trim() }),
     ...(form.oldPrice ? { oldPrice: Number(form.oldPrice) } : {}),
     popular: form.popular,
+    paused: Boolean(form.paused),
   })
 
   const validateProductForm = (form) => {
@@ -533,6 +679,7 @@ export default function Admin() {
       pushToast(`Товар «${product.label ?? product.amount}» добавлен (id: ${product.id})`)
       setProductForm((prev) => ({ ...emptyProductForm, gameId: prev.gameId, type: prev.type }))
       setProductErrors({})
+      setProductCreateOpen(false)
     } catch (error) {
       pushToast(error.message, 'error')
     } finally {
@@ -581,7 +728,6 @@ export default function Admin() {
         ...(gameForm.releaseYear.trim() ? { releaseYear: Number(gameForm.releaseYear) } : {}),
         releaseStatus: gameForm.releaseStatus,
         ...(gameForm.platform.trim() ? { platform: gameForm.platform.trim() } : {}),
-        ...(gameForm.delivery.trim() ? { delivery: gameForm.delivery.trim() } : {}),
         description: gameForm.description.trim(),
         features: gameForm.features
           .split('\n')
@@ -601,11 +747,219 @@ export default function Admin() {
       })
       pushToast(`Игра «${game.title}» добавлена (id: ${game.id})`)
       setGameForm(emptyGameForm)
+      setGameGenreDraft('')
       setGameErrors({})
+      setGameCreateOpen(false)
     } catch (error) {
       pushToast(error.message, 'error')
     } finally {
       setGameBusy(false)
+    }
+  }
+
+  // ---------- Редактирование и удаление игр и товаров (админ) ----------
+
+  const gameToEditForm = (game) => ({
+    title: game.title,
+    emoji: game.emoji || '🎮',
+    currency: game.currency,
+    genres: game.genres?.length ? game.genres : [game.category || gameGenres[0]],
+    releaseYear: game.releaseYear ? String(game.releaseYear) : '',
+    releaseStatus: game.releaseStatus || 'released',
+    platform: game.platform || '',
+    description: game.description || '',
+    features: (game.features || []).join('\n'),
+    accentA: game.accent?.[0] || '#8b5cf6',
+    accentB: game.accent?.[1] || '#22d3ee',
+  })
+
+  const startEditGame = (game) => {
+    setGameEdit({ id: game.id, form: gameToEditForm(game) })
+    setGameEditErrors({})
+    setGameEditGenreDraft('')
+    setGameDeleteArm(null)
+  }
+
+  const updateGameEditField = (field, value) => {
+    setGameEdit((prev) => (prev ? { ...prev, form: { ...prev.form, [field]: value } } : prev))
+    setGameEditErrors((prev) => ({ ...prev, [field]: undefined }))
+  }
+
+  const toggleGameEditGenre = (genre) => {
+    setGameEdit((prev) => {
+      if (!prev) return prev
+      const genres = prev.form.genres.includes(genre)
+        ? prev.form.genres.filter((item) => item !== genre)
+        : [...prev.form.genres, genre]
+      return { ...prev, form: { ...prev.form, genres } }
+    })
+    setGameEditErrors((prev) => ({ ...prev, genres: undefined }))
+  }
+
+  const addGameEditGenre = () => {
+    const value = gameEditGenreDraft.trim()
+    if (!value) return
+    setGameEdit((prev) => {
+      if (!prev) return prev
+      const genres = prev.form.genres.includes(value)
+        ? prev.form.genres
+        : [...prev.form.genres, value]
+      return { ...prev, form: { ...prev.form, genres } }
+    })
+    setGameEditGenreDraft('')
+    setGameEditErrors((prev) => ({ ...prev, genres: undefined }))
+  }
+
+  const validateGameEditForm = (form) => {
+    const next = {}
+    if (!form.title.trim()) next.title = 'Укажите название игры'
+    if (!form.currency.trim()) next.currency = 'Укажите название валюты'
+    if (!form.genres.length) next.genres = 'Выберите хотя бы один жанр'
+    if (form.releaseYear.trim()) {
+      const year = Number(form.releaseYear)
+      if (!Number.isInteger(year) || year < 1970 || year > 2100) {
+        next.releaseYear = 'Год выхода — целое число от 1970 до 2100'
+      }
+    }
+    return next
+  }
+
+  const saveGameEdit = async (event) => {
+    event.preventDefault()
+    if (!gameEdit) return
+    const next = validateGameEditForm(gameEdit.form)
+    if (Object.values(next).some(Boolean)) {
+      setGameEditErrors(next)
+      pushToast('Проверьте заполнение формы', 'error')
+      return
+    }
+    setGameListBusy(true)
+    const form = gameEdit.form
+    try {
+      const updated = await updateGame(gameEdit.id, {
+        title: form.title.trim(),
+        emoji: form.emoji.trim() || '🎮',
+        currency: form.currency.trim(),
+        category: form.genres[0],
+        genres: form.genres,
+        ...(form.releaseYear.trim() ? { releaseYear: Number(form.releaseYear) } : {}),
+        releaseStatus: form.releaseStatus,
+        platform: form.platform.trim(),
+        description: form.description.trim(),
+        features: form.features
+          .split('\n')
+          .map((line) => line.trim())
+          .filter(Boolean),
+        accentA: form.accentA,
+        accentB: form.accentB,
+      })
+      pushToast(`Игра «${updated.title}» сохранена`)
+      setGameEdit(null)
+      setGameEditErrors({})
+    } catch (error) {
+      pushToast(error.message, 'error')
+    } finally {
+      setGameListBusy(false)
+    }
+  }
+
+  const removeGame = async (game) => {
+    setGameListBusy(true)
+    try {
+      await deleteGame(game.id)
+      pushToast(`Игра «${game.title}» удалена`)
+    } catch (error) {
+      pushToast(error.message, 'error')
+    } finally {
+      setGameListBusy(false)
+      setGameDeleteArm(null)
+    }
+  }
+
+  const productToEditForm = (gameId, product) => ({
+    gameId,
+    type: product.type,
+    amount: product.type === 'currency' ? String(product.amount ?? '') : '',
+    label: product.label || '',
+    price: String(product.price ?? ''),
+    oldPrice: product.oldPrice ? String(product.oldPrice) : '',
+    bonus: product.bonus ? String(product.bonus) : '',
+    popular: Boolean(product.popular),
+    paused: Boolean(product.paused),
+  })
+
+  const startEditProduct = (game, product) => {
+    setProductEdit({
+      gameId: game.id,
+      productId: product.id,
+      gameTitle: game.title,
+      form: productToEditForm(game.id, product),
+    })
+    setProductEditErrors({})
+    setProductDeleteArm(null)
+  }
+
+  const updateProductEditField = (field, value) => {
+    setProductEdit((prev) =>
+      prev ? { ...prev, form: { ...prev.form, [field]: value } } : prev,
+    )
+    setProductEditErrors((prev) => ({ ...prev, [field]: undefined }))
+  }
+
+  const saveProductEdit = async (event) => {
+    event.preventDefault()
+    if (!productEdit) return
+    const next = validateProductForm(productEdit.form)
+    if (Object.values(next).some(Boolean)) {
+      setProductEditErrors(next)
+      pushToast('Проверьте заполнение формы', 'error')
+      return
+    }
+    setProductListBusy(true)
+    try {
+      const updated = await updateProduct(
+        productEdit.gameId,
+        productEdit.productId,
+        productPayload(productEdit.form),
+      )
+      pushToast(`Товар «${updated.label ?? updated.amount}» сохранён`)
+      setProductEdit(null)
+      setProductEditErrors({})
+    } catch (error) {
+      pushToast(error.message, 'error')
+    } finally {
+      setProductListBusy(false)
+    }
+  }
+
+  const toggleProductPaused = async (gameId, product) => {
+    setProductListBusy(true)
+    try {
+      const form = { ...productToEditForm(gameId, product), paused: !product.paused }
+      const updated = await updateProduct(gameId, product.id, productPayload(form))
+      const title = updated.label ?? updated.amount
+      pushToast(
+        product.paused
+          ? `Продажа «${title}» возобновлена`
+          : `Продажа «${title}» приостановлена`,
+      )
+    } catch (error) {
+      pushToast(error.message, 'error')
+    } finally {
+      setProductListBusy(false)
+    }
+  }
+
+  const removeProduct = async (gameId, product) => {
+    setProductListBusy(true)
+    try {
+      await deleteProduct(gameId, product.id)
+      pushToast(`Товар «${product.label ?? product.amount}» удалён`)
+    } catch (error) {
+      pushToast(error.message, 'error')
+    } finally {
+      setProductListBusy(false)
+      setProductDeleteArm(null)
     }
   }
 
@@ -831,6 +1185,36 @@ export default function Admin() {
     }
   }
 
+  const openAiKey = (connection) => {
+    setAiKeyEdit(connection.id)
+    setAiKeyDraft('')
+    setAiKeyError('')
+  }
+
+  const cancelAiKey = () => {
+    setAiKeyEdit(null)
+    setAiKeyDraft('')
+    setAiKeyError('')
+  }
+
+  const saveAiKey = async (connection) => {
+    if (!aiKeyDraft.trim()) {
+      setAiKeyError('Укажите новый API-ключ')
+      return
+    }
+    setAiBusy(true)
+    try {
+      await updateAiConnection(connection.id, { apiKey: aiKeyDraft.trim() })
+      pushToast(`API-ключ для «${connection.name}» обновлён`)
+      cancelAiKey()
+    } catch (error) {
+      setAiKeyError(error.message)
+      pushToast(error.message, 'error')
+    } finally {
+      setAiBusy(false)
+    }
+  }
+
   const activateAi = async (connection) => {
     setAiBusy(true)
     try {
@@ -1030,6 +1414,153 @@ export default function Admin() {
     },
   ]
 
+  // Просмотр таблиц БД: видимые столбцы и отфильтрованные строки
+  const dbColumns = dbTableData?.columns ?? []
+  const dbVisibleColumns = dbColumns.filter((column) => !dbHiddenColumns.includes(column))
+  const dbSearchQuery = dbSearch.trim().toLowerCase()
+  // Столбцы с датами/временем: значения в формате YYYY-MM-DD...
+  const dbDateColumns = dbColumns.filter((column, index) =>
+    (dbTableData?.rows ?? []).some(
+      (row) => typeof row[index] === 'string' && /^\d{4}-\d{2}-\d{2}/.test(row[index]),
+    ),
+  )
+  const dbActiveDateColumn = dbDateColumns.includes(dbDateColumn)
+    ? dbDateColumn
+    : (dbDateColumns.includes('created_at')
+        ? 'created_at'
+        : dbDateColumns[0] ?? '')
+  const dbDateIndex = dbColumns.indexOf(dbActiveDateColumn)
+  const dbDateActive = Boolean(dbActiveDateColumn && (dbDateFrom || dbDateTo))
+  const dbHasActiveFilters =
+    Boolean(dbSearchQuery) ||
+    Object.values(dbColumnFilters).some((value) => value.trim()) ||
+    dbHiddenColumns.length > 0 ||
+    dbDateActive ||
+    Boolean(dbSort)
+
+  const dbFilteredRows = (dbTableData?.rows ?? []).filter((row) => {
+    if (
+      dbSearchQuery &&
+      !row.some((cell) => formatDbCell(cell).toLowerCase().includes(dbSearchQuery))
+    ) {
+      return false
+    }
+    const byColumns = dbColumns.every((column, index) => {
+      const query = (dbColumnFilters[column] ?? '').trim().toLowerCase()
+      return !query || formatDbCell(row[index]).toLowerCase().includes(query)
+    })
+    if (!byColumns) return false
+    if (dbDateActive) {
+      const raw = row[dbDateIndex]
+      const day = typeof raw === 'string' ? raw.slice(0, 10) : ''
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return false
+      if (dbDateFrom && day < dbDateFrom) return false
+      if (dbDateTo && day > dbDateTo) return false
+    }
+    return true
+  })
+
+  // Сортировка: числа и даты — по значению, текст — по алфавиту (русская локаль)
+  const dbSortIndex = dbSort ? dbColumns.indexOf(dbSort.column) : -1
+  const dbRows =
+    dbSort && dbSortIndex >= 0
+      ? [...dbFilteredRows].sort((left, right) => {
+          const a = left[dbSortIndex]
+          const b = right[dbSortIndex]
+          if (a === b) return 0
+          if (a === null || a === undefined) return 1
+          if (b === null || b === undefined) return -1
+          let diff
+          if (typeof a === 'number' && typeof b === 'number') {
+            diff = a - b
+          } else if (/^-?\d+(\.\d+)?$/.test(String(a)) && /^-?\d+(\.\d+)?$/.test(String(b))) {
+            diff = Number(a) - Number(b)
+          } else {
+            diff = String(a).localeCompare(String(b), 'ru', {
+              numeric: true,
+              sensitivity: 'base',
+            })
+          }
+          return dbSort.dir === 'desc' ? -diff : diff
+        })
+      : dbFilteredRows
+
+  const toggleDbSort = (column) => {
+    setDbSort((prev) => {
+      if (!prev || prev.column !== column) return { column, dir: 'asc' }
+      if (prev.dir === 'asc') return { column, dir: 'desc' }
+      return null
+    })
+  }
+
+  const resetDbFilters = () => {
+    setDbSearch('')
+    setDbColumnFilters({})
+    setDbHiddenColumns([])
+    setDbColumnsOpen(false)
+    setDbDateColumn('')
+    setDbDateFrom('')
+    setDbDateTo('')
+    setDbSort(null)
+  }
+
+  const toggleDbColumn = (column) => {
+    setDbHiddenColumns((prev) => {
+      if (prev.includes(column)) return prev.filter((item) => item !== column)
+      // Не даём скрыть последний отображаемый столбец
+      if (dbVisibleColumns.length <= 1) return prev
+      return [...prev, column]
+    })
+  }
+
+  // Фильтр списка игр по тому, что введено в поле «Игра» у ассортимента
+  const productGameQuery = productGameSearch.trim().toLowerCase()
+  const filteredProductGames = games
+    .filter((game) => !productGameQuery || game.title.toLowerCase().includes(productGameQuery))
+    .slice(0, 8)
+
+  // Список жанров: стандартные + уже сохранённые в каталоге (свои жанры
+  // подхватываются автоматически после первого сохранения игры)
+  const genreExtras = new Set()
+  games.forEach((game) => {
+    ;(game.genres ?? []).forEach((genre) => {
+      if (genre && !gameGenres.includes(genre)) genreExtras.add(genre)
+    })
+  })
+  const availableGenres = [
+    ...gameGenres,
+    ...[...genreExtras].sort((a, b) => a.localeCompare(b, 'ru', { sensitivity: 'base' })),
+  ]
+  const createGenreOptions = Array.from(new Set([...availableGenres, ...gameForm.genres]))
+  const editGenreOptions = gameEdit
+    ? Array.from(new Set([...availableGenres, ...gameEdit.form.genres]))
+    : availableGenres
+
+  // Списки для редактирования: поиск по названию/id игры и по товарам
+  const adminGameQuery = gameListQuery.trim().toLowerCase()
+  const adminGameList = games.filter(
+    (game) =>
+      !adminGameQuery ||
+      game.title.toLowerCase().includes(adminGameQuery) ||
+      game.id.toLowerCase().includes(adminGameQuery),
+  )
+  const adminProductQuery = productListQuery.trim().toLowerCase()
+  const adminProductList = games
+    .flatMap((game) => (game.products ?? []).map((product) => ({ game, product })))
+    .filter(({ game, product }) => {
+      if (!adminProductQuery) return true
+      const title =
+        product.type === 'currency'
+          ? `${product.amount} ${game.currency}`
+          : product.label || ''
+      return (
+        game.title.toLowerCase().includes(adminProductQuery) ||
+        game.id.toLowerCase().includes(adminProductQuery) ||
+        title.toLowerCase().includes(adminProductQuery) ||
+        product.id.toLowerCase().includes(adminProductQuery)
+      )
+    })
+
   // Игры, у которых есть товар-ключ: для них исполнитель загружает ключи
   const visibleStock = keyStock.filter(
     (entry) => keyFilterGame === 'all' || entry.gameId === keyFilterGame,
@@ -1044,8 +1575,8 @@ export default function Admin() {
       badge: counts.processing + counts.return_requested,
     },
     { id: 'staff', label: 'Сотрудники', icon: 'user', badge: staff.length },
-    { id: 'products', label: 'Товары', icon: 'cart' },
     { id: 'games', label: 'Игры', icon: 'gift', badge: games.length },
+    { id: 'assortment', label: 'Ассортимент', icon: 'cart' },
     {
       id: 'promos',
       label: 'Промокоды',
@@ -1053,6 +1584,7 @@ export default function Admin() {
       badge: Object.keys(promos).length,
     },
     { id: 'ai', label: 'Нейросети', icon: 'sparkles', badge: aiConnections.length },
+    { id: 'tables', label: 'Таблицы', icon: 'menu' },
     {
       id: 'keys',
       label: 'Ключи',
@@ -1060,13 +1592,16 @@ export default function Admin() {
       badge: keyStock.filter((entry) => entry.status === 'available').length,
     },
   ]
-  // Исполнитель видит очередь прокачки и пул ключей, оператор — только заказы
+  // Игры и ассортимент доступны всем сотрудникам: админу, оператору и исполнителю
   const keysTab = adminTabs.find((tab) => tab.id === 'keys')
+  const gamesTab = adminTabs.find((tab) => tab.id === 'games')
+  const assortmentTab = adminTabs.find((tab) => tab.id === 'assortment')
+  const ordersTab = adminTabs.find((tab) => tab.id === 'orders')
   const visibleTabs = isAdmin
     ? adminTabs
     : isBooster
-      ? [{ id: 'orders', label: 'Прокачка', icon: 'fire' }, keysTab]
-      : []
+      ? [{ id: 'orders', label: 'Прокачка', icon: 'fire' }, gamesTab, assortmentTab, keysTab]
+      : [{ ...ordersTab, label: 'Заказы', icon: 'clock' }, gamesTab, assortmentTab]
   const hasTabs = visibleTabs.length > 0
 
   return (
@@ -1103,7 +1638,9 @@ export default function Admin() {
       </section>
 
       <section className="section admin-section">
-        <div className="container">
+        <div
+          className={`container${isAdmin && adminTab === 'tables' ? ' admin-tables-page' : ''}`}
+        >
           {hasTabs && (
             <div
               className="type-tabs admin-tabs"
@@ -2200,165 +2737,7 @@ export default function Admin() {
             </section>
           )}
 
-          {isAdmin && adminTab === 'products' && (
-            <section
-              className="panel admin-catalog-panel admin-tab-panel"
-              id="admin-panel-products"
-              role="tabpanel"
-              aria-labelledby="admin-tab-products"
-            >
-              <div className="panel-head compact">
-                <div>
-                  <h2>Товары</h2>
-                  <p className="muted">
-                    Новый товар сразу появится на странице выбранной игры
-                  </p>
-                </div>
-                <span className="step-chip">Admin</span>
-              </div>
-
-              <div className="admin-catalog-grid admin-catalog-grid-single">
-                <form className="admin-catalog-form" onSubmit={submitProduct} noValidate>
-                  <h3>Новый товар</h3>
-                  <div className="form-grid">
-                    <label className={`field${productErrors.gameId ? ' has-error' : ''}`}>
-                      <span>Игра *</span>
-                      <select
-                        className="admin-select"
-                        value={productForm.gameId}
-                        onChange={(event) => updateProductField('gameId', event.target.value)}
-                      >
-                        <option value="">Выберите игру…</option>
-                        {games.map((game) => (
-                          <option key={game.id} value={game.id}>
-                            {game.title}
-                          </option>
-                        ))}
-                      </select>
-                      {productErrors.gameId ? (
-                        <small className="field-error">{productErrors.gameId}</small>
-                      ) : (
-                        <small>Товар появится на странице выбранной игры</small>
-                      )}
-                    </label>
-
-                    <label className="field">
-                      <span>Тип товара</span>
-                      <select
-                        className="admin-select"
-                        value={productForm.type}
-                        onChange={(event) => updateProductField('type', event.target.value)}
-                      >
-                        {productTypes.map((type) => (
-                          <option key={type.id} value={type.id}>
-                            {type.label}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-
-                    {productForm.type === 'currency' ? (
-                      <>
-                        <label className={`field${productErrors.amount ? ' has-error' : ''}`}>
-                          <span>Количество валюты *</span>
-                          <input
-                            type="number"
-                            min="1"
-                            value={productForm.amount}
-                            onChange={(event) => updateProductField('amount', event.target.value)}
-                            placeholder="2800"
-                          />
-                          {productErrors.amount ? (
-                            <small className="field-error">{productErrors.amount}</small>
-                          ) : (
-                            <small>Сколько единиц получит клиент</small>
-                          )}
-                        </label>
-                        <label className="field">
-                          <span>Бонус</span>
-                          <input
-                            type="number"
-                            min="0"
-                            value={productForm.bonus}
-                            onChange={(event) => updateProductField('bonus', event.target.value)}
-                            placeholder="300"
-                          />
-                          <small>Необязательно</small>
-                        </label>
-                      </>
-                    ) : (
-                      <label className={`field${productErrors.label ? ' has-error' : ''}`}>
-                        <span>Название *</span>
-                        <input
-                          value={productForm.label}
-                          onChange={(event) => updateProductField('label', event.target.value)}
-                          placeholder={
-                            productForm.type === 'subscription'
-                              ? 'Подписка на 1 месяц'
-                              : productForm.type === 'skin'
-                                ? 'Набор «Кибер-самурай»'
-                                : productForm.type === 'key'
-                                  ? 'Ключ активации Steam'
-                                  : 'Прокачка до 30 уровня'
-                          }
-                        />
-                        {productErrors.label ? (
-                          <small className="field-error">{productErrors.label}</small>
-                        ) : (
-                          <small>Как товар называется на странице игры</small>
-                        )}
-                      </label>
-                    )}
-
-                    <label className={`field${productErrors.price ? ' has-error' : ''}`}>
-                      <span>Цена, ₽ *</span>
-                      <input
-                        type="number"
-                        min="1"
-                        value={productForm.price}
-                        onChange={(event) => updateProductField('price', event.target.value)}
-                        placeholder="1799"
-                      />
-                      {productErrors.price ? (
-                        <small className="field-error">{productErrors.price}</small>
-                      ) : null}
-                    </label>
-
-                    <label className={`field${productErrors.oldPrice ? ' has-error' : ''}`}>
-                      <span>Старая цена, ₽</span>
-                      <input
-                        type="number"
-                        min="1"
-                        value={productForm.oldPrice}
-                        onChange={(event) => updateProductField('oldPrice', event.target.value)}
-                        placeholder="1999"
-                      />
-                      {productErrors.oldPrice ? (
-                        <small className="field-error">{productErrors.oldPrice}</small>
-                      ) : (
-                        <small>Показывает размер скидки</small>
-                      )}
-                    </label>
-
-                    <label className="check-field">
-                      <input
-                        type="checkbox"
-                        checked={productForm.popular}
-                        onChange={(event) => updateProductField('popular', event.target.checked)}
-                      />
-                      <span>Отметить как популярный</span>
-                    </label>
-                  </div>
-
-                  <button type="submit" className="btn btn-primary" disabled={productBusy}>
-                    <Icon name="plus" size={16} /> {productBusy ? 'Добавляем…' : 'Добавить товар'}
-                  </button>
-                </form>
-              </div>
-            </section>
-          )}
-
-          {isAdmin && adminTab === 'games' && (
+          {adminTab === 'games' && (
             <section
               className="panel admin-catalog-panel admin-tab-panel"
               id="admin-panel-games"
@@ -2372,221 +2751,92 @@ export default function Admin() {
                     Новая игра и её первый товар появятся в общем каталоге
                   </p>
                 </div>
-                <span className="step-chip">Admin</span>
+                <span className="step-chip">{staffRoles[user.role]}</span>
               </div>
 
-              <div className="admin-catalog-grid admin-catalog-grid-single">
-                <form className="admin-catalog-form" onSubmit={submitGame} noValidate>
-                  <h3>Новая игра</h3>
-                  <div className="form-grid">
-                    <label className={`field${gameErrors.title ? ' has-error' : ''}`}>
-                      <span>Название игры *</span>
-                      <input
-                        value={gameForm.title}
-                        onChange={(event) => updateGameField('title', event.target.value)}
-                        placeholder="War Thunder"
-                      />
-                      {gameErrors.title ? (
-                        <small className="field-error">{gameErrors.title}</small>
-                      ) : null}
-                    </label>
-
-                    <label className="field">
-                      <span>Эмодзи-иконка</span>
-                      <input
-                        value={gameForm.emoji}
-                        onChange={(event) => updateGameField('emoji', event.target.value)}
-                      />
-                      <small>Картинки нет — карточка покажет эмодзи</small>
-                    </label>
-
-                    <label className={`field${gameErrors.currency ? ' has-error' : ''}`}>
-                      <span>Валюта *</span>
-                      <input
-                        value={gameForm.currency}
-                        onChange={(event) => updateGameField('currency', event.target.value)}
-                        placeholder="Золотые орлы"
-                      />
-                      {gameErrors.currency ? (
-                        <small className="field-error">{gameErrors.currency}</small>
-                      ) : null}
-                    </label>
-
-                    <div className={`field${gameErrors.genres ? ' has-error' : ''}`}>
-                      <span>Жанры *</span>
-                      <div className="admin-genre-options" role="group" aria-label="Жанры игры">
-                        {gameGenres.map((genre) => {
-                          const active = gameForm.genres.includes(genre)
-                          return (
-                            <button
-                              key={genre}
-                              type="button"
-                              aria-pressed={active}
-                              className={`admin-genre-option${active ? ' active' : ''}`}
-                              onClick={() => toggleGameGenre(genre)}
-                            >
-                              {genre}
-                            </button>
-                          )
-                        })}
-                      </div>
-                      {gameErrors.genres ? (
-                        <small className="field-error">{gameErrors.genres}</small>
-                      ) : (
-                        <small>Можно выбрать несколько — по ним работает фильтр каталога</small>
-                      )}
-                    </div>
-
-                    <label className={`field${gameErrors.releaseYear ? ' has-error' : ''}`}>
-                      <span>Год выхода</span>
-                      <input
-                        type="number"
-                        min="1970"
-                        max="2100"
-                        value={gameForm.releaseYear}
-                        onChange={(event) => updateGameField('releaseYear', event.target.value)}
-                        placeholder="2025"
-                      />
-                      {gameErrors.releaseYear ? (
-                        <small className="field-error">{gameErrors.releaseYear}</small>
-                      ) : null}
-                    </label>
-
-                    <label className="field">
-                      <span>Статус релиза</span>
-                      <div className="select-wrap">
-                        <select
-                          value={gameForm.releaseStatus}
-                          onChange={(event) => updateGameField('releaseStatus', event.target.value)}
-                        >
-                          <option value="released">Игра вышла</option>
-                          <option value="preorder">Предзаказ — ещё не вышла</option>
-                        </select>
-                      </div>
-                      <small>У предзаказа на карточках и странице будет бейдж «Предзаказ»</small>
-                    </label>
-
-                    <label className="field">
-                      <span>Платформы</span>
-                      <input
-                        value={gameForm.platform}
-                        onChange={(event) => updateGameField('platform', event.target.value)}
-                        placeholder="PC · PlayStation · Xbox"
-                      />
-                    </label>
-
-                    <label className="field">
-                      <span>Доставка</span>
-                      <input
-                        value={gameForm.delivery}
-                        onChange={(event) => updateGameField('delivery', event.target.value)}
-                        placeholder="1–3 мин"
-                      />
-                    </label>
-
-                    <label className="field">
-                      <span>Описание</span>
-                      <textarea
-                        rows={3}
-                        maxLength={500}
-                        value={gameForm.description}
-                        onChange={(event) => updateGameField('description', event.target.value)}
-                        placeholder="Что клиент получит и как проходит доставка"
-                      />
-                    </label>
-
-                    <label className="field">
-                      <span>Особенности — по одной в строке</span>
-                      <textarea
-                        rows={2}
-                        value={gameForm.features}
-                        onChange={(event) => updateGameField('features', event.target.value)}
-                        placeholder={'Нужен только ник\nБез пароля от аккаунта'}
-                      />
-                    </label>
-
-                    <div className="field">
-                      <span>Цвета акцента</span>
-                      <div className="admin-color-row">
-                        <input
-                          type="color"
-                          value={gameForm.accentA}
-                          onChange={(event) => updateGameField('accentA', event.target.value)}
-                          aria-label="Первый цвет акцента"
-                        />
-                        <input
-                          type="color"
-                          value={gameForm.accentB}
-                          onChange={(event) => updateGameField('accentB', event.target.value)}
-                          aria-label="Второй цвет акцента"
-                        />
-                      </div>
-                    </div>
-
-                    <label className="field">
-                      <span>Тип первого товара</span>
-                      <select
-                        className="admin-select"
-                        value={gameForm.firstType}
-                        onChange={(event) => updateGameField('firstType', event.target.value)}
-                      >
-                        {productTypes.map((type) => (
-                          <option key={type.id} value={type.id}>
-                            {type.label}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-
-                    {gameForm.firstType === 'currency' ? (
-                      <label className={`field${gameErrors.firstAmount ? ' has-error' : ''}`}>
-                        <span>Количество валюты *</span>
-                        <input
-                          type="number"
-                          min="1"
-                          value={gameForm.firstAmount}
-                          onChange={(event) => updateGameField('firstAmount', event.target.value)}
-                          placeholder="1000"
-                        />
-                        {gameErrors.firstAmount ? (
-                          <small className="field-error">{gameErrors.firstAmount}</small>
-                        ) : null}
-                      </label>
-                    ) : (
-                      <label className={`field${gameErrors.firstLabel ? ' has-error' : ''}`}>
-                        <span>Название товара *</span>
-                        <input
-                          value={gameForm.firstLabel}
-                          onChange={(event) => updateGameField('firstLabel', event.target.value)}
-                          placeholder="Стартовый набор"
-                        />
-                        {gameErrors.firstLabel ? (
-                          <small className="field-error">{gameErrors.firstLabel}</small>
-                        ) : null}
-                      </label>
-                    )}
-
-                    <label className={`field${gameErrors.firstPrice ? ' has-error' : ''}`}>
-                      <span>Цена первого товара, ₽ *</span>
-                      <input
-                        type="number"
-                        min="1"
-                        value={gameForm.firstPrice}
-                        onChange={(event) => updateGameField('firstPrice', event.target.value)}
-                        placeholder="499"
-                      />
-                      {gameErrors.firstPrice ? (
-                        <small className="field-error">{gameErrors.firstPrice}</small>
-                      ) : null}
-                    </label>
+              <div className="admin-catalog-form admin-entity-list">
+                <div className="admin-entity-head">
+                  <h3>Игры в каталоге ({games.length})</h3>
+                    <input
+                      className="admin-entity-search"
+                      value={gameListQuery}
+                      onChange={(event) => setGameListQuery(event.target.value)}
+                      placeholder="Поиск игры по названию или id"
+                      aria-label="Поиск игры"
+                    />
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      onClick={() => setGameCreateOpen(true)}
+                    >
+                      <Icon name="plus" size={14} /> Добавить игру
+                    </button>
                   </div>
+                  {adminGameList.length > 0 ? (
+                    <ul className="admin-entity-items">
+                      {adminGameList.map((game) => (
+                        <li key={game.id} className="admin-entity-item">
+                          <div className="admin-entity-info">
+                            <b>
+                              {game.emoji} {game.title}
+                            </b>
+                            <small>
+                              {game.id} · товаров: {game.products?.length ?? 0} ·{' '}
+                              {game.currency}
+                            </small>
+                          </div>
+                          {isAdmin && (
+                          <div className="admin-entity-actions">
+                            <button
+                              type="button"
+                              className="btn btn-ghost btn-sm"
+                              onClick={() => startEditGame(game)}
+                              disabled={gameListBusy}
+                            >
+                              <Icon name="eye" size={14} /> Редактировать
+                            </button>
+                            {gameDeleteArm === game.id ? (
+                              <>
+                                <button
+                                  type="button"
+                                  className="btn btn-danger btn-sm"
+                                  onClick={() => removeGame(game)}
+                                  disabled={gameListBusy}
+                                >
+                                  <Icon name="trash" size={14} /> Точно удалить
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn btn-ghost btn-sm"
+                                  onClick={() => setGameDeleteArm(null)}
+                                  disabled={gameListBusy}
+                                >
+                                  Отмена
+                                </button>
+                              </>
+                            ) : (
+                              <button
+                                type="button"
+                                className="btn btn-ghost btn-sm"
+                                onClick={() => setGameDeleteArm(game.id)}
+                                disabled={gameListBusy}
+                                aria-label={`Удалить игру ${game.title}`}
+                              >
+                                <Icon name="trash" size={14} /> Удалить
+                              </button>
+                            )}
+                          </div>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="admin-empty-note">Игры не найдены</p>
+                  )}
+                </div>
 
-                  <button type="submit" className="btn btn-primary" disabled={gameBusy}>
-                    <Icon name="plus" size={16} /> {gameBusy ? 'Добавляем…' : 'Добавить игру'}
-                  </button>
-                </form>
-              </div>
-
+              {isAdmin && (
+                <>
               <form
                 className="admin-catalog-form countdown-admin-form"
                 onSubmit={saveCountdown}
@@ -2640,6 +2890,128 @@ export default function Admin() {
                   </button>
                 </div>
               </form>
+                </>
+              )}
+            </section>
+          )}
+
+          {adminTab === 'assortment' && (
+            <section
+              className="panel admin-catalog-panel admin-tab-panel"
+              id="admin-panel-assortment"
+              role="tabpanel"
+              aria-labelledby="admin-tab-assortment"
+            >
+              <div className="panel-head compact">
+                <div>
+                  <h2>Ассортимент</h2>
+                  <p className="muted">
+                    Новый товар сразу появится на странице выбранной игры
+                  </p>
+                </div>
+                <span className="step-chip">{staffRoles[user.role]}</span>
+              </div>
+
+              <div className="admin-catalog-form admin-entity-list">
+                <div className="admin-entity-head">
+                  <h3>Товары в каталоге ({adminProductList.length})</h3>
+                    <input
+                      className="admin-entity-search"
+                      value={productListQuery}
+                      onChange={(event) => setProductListQuery(event.target.value)}
+                      placeholder="Поиск по игре, товару или id"
+                      aria-label="Поиск товара"
+                    />
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      onClick={() => setProductCreateOpen(true)}
+                    >
+                      <Icon name="plus" size={14} /> Добавить товар
+                    </button>
+                  </div>
+                  {adminProductList.length > 0 ? (
+                    <ul className="admin-entity-items">
+                      {adminProductList.map(({ game, product }) => {
+                        const armKey = `${game.id}:${product.id}`
+                        const title =
+                          product.type === 'currency'
+                            ? `${product.amount} ${game.currency}`
+                            : product.label || product.type
+                        return (
+                          <li key={armKey} className="admin-entity-item">
+                            <div className="admin-entity-info">
+                              <b>{title}</b>
+                              <small>
+                                {game.title} ({game.id}) · {product.type} ·{' '}
+                                {formatPrice(product.price)} · {product.id}
+                                {product.paused ? ' · продажа приостановлена' : ''}
+                              </small>
+                            </div>
+                            {isAdmin && (
+                            <div className="admin-entity-actions">
+                              <button
+                                type="button"
+                                className="btn btn-ghost btn-sm"
+                                onClick={() => toggleProductPaused(game.id, product)}
+                                disabled={productListBusy}
+                                aria-label={
+                                  product.paused
+                                    ? `Возобновить продажу ${title}`
+                                    : `Приостановить продажу ${title}`
+                                }
+                              >
+                                <Icon name={product.paused ? 'refresh' : 'lock'} size={14} />{' '}
+                                {product.paused ? 'Возобновить продажу' : 'Приостановить продажу'}
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-ghost btn-sm"
+                                onClick={() => startEditProduct(game, product)}
+                                disabled={productListBusy}
+                              >
+                                <Icon name="eye" size={14} /> Редактировать
+                              </button>
+                              {productDeleteArm === armKey ? (
+                                <>
+                                  <button
+                                    type="button"
+                                    className="btn btn-danger btn-sm"
+                                    onClick={() => removeProduct(game.id, product)}
+                                    disabled={productListBusy}
+                                  >
+                                    <Icon name="trash" size={14} /> Точно удалить
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="btn btn-ghost btn-sm"
+                                    onClick={() => setProductDeleteArm(null)}
+                                    disabled={productListBusy}
+                                  >
+                                    Отмена
+                                  </button>
+                                </>
+                              ) : (
+                                <button
+                                  type="button"
+                                  className="btn btn-ghost btn-sm"
+                                  onClick={() => setProductDeleteArm(armKey)}
+                                  disabled={productListBusy}
+                                  aria-label={`Удалить товар ${title}`}
+                                >
+                                  <Icon name="trash" size={14} /> Удалить
+                                </button>
+                              )}
+                            </div>
+                            )}
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  ) : (
+                    <p className="admin-empty-note">Товары не найдены</p>
+                  )}
+                </div>
             </section>
           )}
 
@@ -3028,6 +3400,59 @@ export default function Admin() {
                               </button>
                             </div>
                           )}
+                          {connection.isActive && (
+                            <div className="admin-ai-prompt">
+                              {aiKeyEdit === connection.id ? (
+                                <>
+                                  <label className={`field${aiKeyError ? ' has-error' : ''}`}>
+                                    <span>Новый API-ключ</span>
+                                    <input
+                                      type="password"
+                                      value={aiKeyDraft}
+                                      onChange={(event) => {
+                                        setAiKeyDraft(event.target.value)
+                                        setAiKeyError('')
+                                      }}
+                                      placeholder="sk-…"
+                                      maxLength={512}
+                                      autoComplete="new-password"
+                                      autoFocus
+                                    />
+                                    {aiKeyError && (
+                                      <small className="field-error">{aiKeyError}</small>
+                                    )}
+                                  </label>
+                                  <div className="admin-ai-prompt-actions">
+                                    <button
+                                      type="button"
+                                      className="btn btn-primary btn-sm"
+                                      onClick={() => saveAiKey(connection)}
+                                      disabled={aiBusy}
+                                    >
+                                      <Icon name="check" size={14} /> Сохранить ключ
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="btn btn-ghost btn-sm"
+                                      onClick={cancelAiKey}
+                                      disabled={aiBusy}
+                                    >
+                                      Отмена
+                                    </button>
+                                  </div>
+                                </>
+                              ) : (
+                                <button
+                                  type="button"
+                                  className="btn btn-ghost btn-sm"
+                                  onClick={() => openAiKey(connection)}
+                                  disabled={aiBusy}
+                                >
+                                  <Icon name="shield" size={14} /> Сменить API-ключ
+                                </button>
+                              )}
+                            </div>
+                          )}
                           <div className="admin-promo-link">
                             {!connection.isActive && (
                               <button
@@ -3086,8 +3511,1157 @@ export default function Admin() {
               </div>
             </section>
           )}
+
+          {isAdmin && adminTab === 'tables' && (
+            <section
+              className="panel admin-catalog-panel admin-tab-panel"
+              id="admin-panel-tables"
+              role="tabpanel"
+              aria-labelledby="admin-tab-tables"
+            >
+              <div className="panel-head compact">
+                <div>
+                  <h2>Таблицы базы данных</h2>
+                  <p className="muted">
+                    Просмотр таблиц сайта: заказы, сотрудники и пользователи, товары, игры и
+                    другие. Секретные поля (пароли, токены, ключи API) скрыты.
+                  </p>
+                </div>
+                <span className="step-chip">Admin</span>
+              </div>
+
+              {dbTablesError ? <p className="admin-empty-note">{dbTablesError}</p> : null}
+
+              <div className="admin-tables-layout">
+                <div className="admin-tables-list" role="tablist" aria-label="Таблицы БД">
+                  {dbTables.map((table) => (
+                    <button
+                      key={table.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={dbTableId === table.id}
+                      className={`admin-tables-btn${dbTableId === table.id ? ' active' : ''}`}
+                      onClick={() => {
+                        setDbTableId(table.id)
+                        setDbRecord(null)
+                        resetDbFilters()
+                      }}
+                    >
+                      <span>{table.label}</span>
+                      <small>{table.id}</small>
+                    </button>
+                  ))}
+                  {dbTablesBusy && dbTables.length === 0 ? (
+                    <p className="admin-empty-note">Загружаем таблицы…</p>
+                  ) : null}
+                </div>
+
+                <div className="admin-table-panel">
+                  {dbTableData ? (
+                    <>
+                      <div className="admin-table-meta">
+                        <b>{dbTableData.label}</b>
+                        <span>
+                          {dbTableData.id} · строк: {dbTableData.total}
+                          {dbTableData.total > dbTableData.rows.length
+                            ? ` (показано ${dbTableData.rows.length})`
+                            : ''}
+                          {dbRows.length !== dbTableData.rows.length
+                            ? ` · найдено: ${dbRows.length}`
+                            : ''}
+                          {' · '}нажмите на строку для подробностей
+                        </span>
+                      </div>
+
+                      <div className="admin-table-toolbar">
+                        <label className="admin-table-search">
+                          <Icon name="search" size={15} />
+                          <input
+                            value={dbSearch}
+                            onChange={(event) => setDbSearch(event.target.value)}
+                            placeholder="Поиск по всем столбцам"
+                            aria-label="Поиск по таблице"
+                          />
+                        </label>
+
+                        <div className="admin-table-columns-wrap">
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            onClick={() => setDbColumnsOpen((open) => !open)}
+                            aria-expanded={dbColumnsOpen}
+                          >
+                            <Icon name="filter" size={14} /> Столбцы (
+                            {dbVisibleColumns.length}/{dbColumns.length})
+                          </button>
+                          {dbColumnsOpen && (
+                            <div
+                              className="admin-table-columns"
+                              role="group"
+                              aria-label="Отображаемые столбцы"
+                            >
+                              <div className="admin-table-columns-head">
+                                <b>Отображаемые столбцы</b>
+                                <button
+                                  type="button"
+                                  className="link-btn"
+                                  onClick={() => setDbHiddenColumns([])}
+                                >
+                                  Показать все
+                                </button>
+                              </div>
+                              <div className="admin-table-columns-list">
+                                {dbColumns.map((column) => {
+                                  const checked = !dbHiddenColumns.includes(column)
+                                  return (
+                                    <label key={column} className="admin-table-column-option">
+                                      <input
+                                        type="checkbox"
+                                        checked={checked}
+                                        onChange={() => toggleDbColumn(column)}
+                                        disabled={checked && dbVisibleColumns.length <= 1}
+                                      />
+                                      <span>{column}</span>
+                                    </label>
+                                  )
+                                })}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+
+                        {dbHasActiveFilters && (
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            onClick={resetDbFilters}
+                          >
+                            <Icon name="refresh" size={14} /> Сбросить
+                          </button>
+                        )}
+                      </div>
+
+                      {dbDateColumns.length > 0 && (
+                        <div className="admin-table-date-filter">
+                          <span>Дата:</span>
+                          <select
+                            value={dbActiveDateColumn}
+                            onChange={(event) => setDbDateColumn(event.target.value)}
+                            aria-label="Столбец даты"
+                          >
+                            {dbDateColumns.map((column) => (
+                              <option key={column} value={column}>
+                                {column}
+                              </option>
+                            ))}
+                          </select>
+                          <input
+                            type="date"
+                            value={dbDateFrom}
+                            onChange={(event) => setDbDateFrom(event.target.value)}
+                            aria-label="Дата с"
+                            title="С даты"
+                          />
+                          <span>—</span>
+                          <input
+                            type="date"
+                            value={dbDateTo}
+                            onChange={(event) => setDbDateTo(event.target.value)}
+                            aria-label="Дата по"
+                            title="По дату"
+                          />
+                        </div>
+                      )}
+
+                      <div className="admin-table-wrap">
+                        {dbVisibleColumns.length > 0 ? (
+                          <table className="admin-table">
+                            <thead>
+                              <tr>
+                                {dbVisibleColumns.map((column) => (
+                                  <th key={column}>
+                                    <button
+                                      type="button"
+                                      className={`admin-table-sort${
+                                        dbSort?.column === column ? ' active' : ''
+                                      }`}
+                                      onClick={() => toggleDbSort(column)}
+                                      title="Сортировать"
+                                      aria-label={`Сортировать по столбцу ${column}`}
+                                    >
+                                      {column}
+                                      <span aria-hidden="true">
+                                        {dbSort?.column === column
+                                          ? dbSort.dir === 'asc'
+                                            ? '↑'
+                                            : '↓'
+                                          : '↕'}
+                                      </span>
+                                    </button>
+                                  </th>
+                                ))}
+                              </tr>
+                              <tr className="admin-table-filters">
+                                {dbVisibleColumns.map((column) => (
+                                  <th key={column}>
+                                    <input
+                                      value={dbColumnFilters[column] ?? ''}
+                                      onChange={(event) =>
+                                        setDbColumnFilters((prev) => ({
+                                          ...prev,
+                                          [column]: event.target.value,
+                                        }))
+                                      }
+                                      placeholder="Фильтр"
+                                      aria-label={`Фильтр по столбцу ${column}`}
+                                    />
+                                  </th>
+                                ))}
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {dbRows.length > 0 ? (
+                                dbRows.map((row, rowIndex) => (
+                                  <tr
+                                    key={rowIndex}
+                                    className="admin-table-row"
+                                    tabIndex={0}
+                                    onClick={() =>
+                                      setDbRecord({
+                                        id: dbTableData.id,
+                                        label: dbTableData.label,
+                                        columns: dbTableData.columns,
+                                        row,
+                                      })
+                                    }
+                                    onKeyDown={(event) => {
+                                      if (event.key === 'Enter' || event.key === ' ') {
+                                        event.preventDefault()
+                                        setDbRecord({
+                                          id: dbTableData.id,
+                                          label: dbTableData.label,
+                                          columns: dbTableData.columns,
+                                          row,
+                                        })
+                                      }
+                                    }}
+                                  >
+                                    {dbVisibleColumns.map((column) => {
+                                      const index = dbColumns.indexOf(column)
+                                      return (
+                                        <td key={column}>{formatDbCell(row[index])}</td>
+                                      )
+                                    })}
+                                  </tr>
+                                ))
+                              ) : (
+                                <tr>
+                                  <td colSpan={dbVisibleColumns.length}>
+                                    {dbTableData.rows.length > 0
+                                      ? 'Ничего не найдено'
+                                      : 'Таблица пуста'}
+                                  </td>
+                                </tr>
+                              )}
+                            </tbody>
+                          </table>
+                        ) : (
+                          <p className="admin-empty-note">Нет выбранных столбцов</p>
+                        )}
+                      </div>
+                    </>
+                  ) : (
+                    <p className="admin-empty-note">
+                      {dbTablesBusy ? 'Загружаем данные…' : 'Выберите таблицу'}
+                    </p>
+                  )}
+                </div>
+              </div>
+            </section>
+          )}
         </div>
       </section>
+
+      {gameCreateOpen && (
+        <div
+          className="order-modal-shell"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Новая игра"
+        >
+          <button
+            type="button"
+            className="drawer-overlay"
+            onClick={() => setGameCreateOpen(false)}
+            aria-label="Закрыть добавление игры"
+          />
+          <form className="order-modal admin-edit-modal" onSubmit={submitGame} noValidate>
+            <header className="order-modal-head">
+              <div className="order-modal-title">
+                <b>Новая игра</b>
+                <span>Игра и первый товар</span>
+              </div>
+              <button
+                type="button"
+                className="icon-btn small"
+                onClick={() => setGameCreateOpen(false)}
+                aria-label="Закрыть"
+              >
+                <Icon name="close" size={16} />
+              </button>
+            </header>
+            <div className="order-modal-body">
+                  <div className="form-grid">
+                    <label className={`field${gameErrors.title ? ' has-error' : ''}`}>
+                      <span>Название игры *</span>
+                      <input
+                        value={gameForm.title}
+                        onChange={(event) => updateGameField('title', event.target.value)}
+                        placeholder="War Thunder"
+                      />
+                      {gameErrors.title ? (
+                        <small className="field-error">{gameErrors.title}</small>
+                      ) : null}
+                    </label>
+
+                    <label className="field">
+                      <span>Эмодзи-иконка</span>
+                      <input
+                        value={gameForm.emoji}
+                        onChange={(event) => updateGameField('emoji', event.target.value)}
+                      />
+                      <small>Картинки нет — карточка покажет эмодзи</small>
+                    </label>
+
+                    <label className={`field${gameErrors.currency ? ' has-error' : ''}`}>
+                      <span>Валюта *</span>
+                      <input
+                        value={gameForm.currency}
+                        onChange={(event) => updateGameField('currency', event.target.value)}
+                        placeholder="Золотые орлы"
+                      />
+                      {gameErrors.currency ? (
+                        <small className="field-error">{gameErrors.currency}</small>
+                      ) : null}
+                    </label>
+
+                    <div className={`field${gameErrors.genres ? ' has-error' : ''}`}>
+                      <span>Жанры *</span>
+                      <div className="admin-genre-options" role="group" aria-label="Жанры игры">
+                        {createGenreOptions.map((genre) => {
+                          const active = gameForm.genres.includes(genre)
+                          return (
+                            <button
+                              key={genre}
+                              type="button"
+                              aria-pressed={active}
+                              className={`admin-genre-option${active ? ' active' : ''}`}
+                              onClick={() => toggleGameGenre(genre)}
+                            >
+                              {genre}
+                            </button>
+                          )
+                        })}
+                      </div>
+                      <div className="admin-genre-custom">
+                        <input
+                          value={gameGenreDraft}
+                          onChange={(event) => setGameGenreDraft(event.target.value)}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Enter') {
+                              event.preventDefault()
+                              addGameGenre()
+                            }
+                          }}
+                          placeholder="Свой жанр — впишите и нажмите «Добавить»"
+                          maxLength={40}
+                          aria-label="Свой жанр"
+                        />
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          onClick={addGameGenre}
+                          disabled={!gameGenreDraft.trim()}
+                        >
+                          Добавить
+                        </button>
+                      </div>
+                      {gameErrors.genres ? (
+                        <small className="field-error">{gameErrors.genres}</small>
+                      ) : (
+                        <small>Можно выбрать несколько или вписать свой жанр — он сохранится в каталоге</small>
+                      )}
+                    </div>
+
+                    <label className={`field${gameErrors.releaseYear ? ' has-error' : ''}`}>
+                      <span>Год выхода</span>
+                      <input
+                        type="number"
+                        min="1970"
+                        max="2100"
+                        value={gameForm.releaseYear}
+                        onChange={(event) => updateGameField('releaseYear', event.target.value)}
+                        placeholder="2025"
+                      />
+                      {gameErrors.releaseYear ? (
+                        <small className="field-error">{gameErrors.releaseYear}</small>
+                      ) : null}
+                    </label>
+
+                    <label className="field">
+                      <span>Статус релиза</span>
+                      <div className="select-wrap">
+                        <select
+                          value={gameForm.releaseStatus}
+                          onChange={(event) => updateGameField('releaseStatus', event.target.value)}
+                        >
+                          <option value="released">Игра вышла</option>
+                          <option value="preorder">Предзаказ — ещё не вышла</option>
+                        </select>
+                      </div>
+                      <small>У предзаказа на карточках и странице будет бейдж «Предзаказ»</small>
+                    </label>
+
+                    <label className="field">
+                      <span>Платформы</span>
+                      <input
+                        value={gameForm.platform}
+                        onChange={(event) => updateGameField('platform', event.target.value)}
+                        placeholder="PC · PlayStation · Xbox"
+                      />
+                    </label>
+
+                    <label className="field">
+                      <span>Описание</span>
+                      <textarea
+                        rows={3}
+                        maxLength={500}
+                        value={gameForm.description}
+                        onChange={(event) => updateGameField('description', event.target.value)}
+                        placeholder="Что клиент получит и как проходит доставка"
+                      />
+                    </label>
+
+                    <label className="field">
+                      <span>Особенности — по одной в строке</span>
+                      <textarea
+                        rows={2}
+                        value={gameForm.features}
+                        onChange={(event) => updateGameField('features', event.target.value)}
+                        placeholder={'Нужен только ник\nБез пароля от аккаунта'}
+                      />
+                    </label>
+
+                    <div className="field">
+                      <span>Цвета акцента</span>
+                      <div className="admin-color-row">
+                        <input
+                          type="color"
+                          value={gameForm.accentA}
+                          onChange={(event) => updateGameField('accentA', event.target.value)}
+                          aria-label="Первый цвет акцента"
+                        />
+                        <input
+                          type="color"
+                          value={gameForm.accentB}
+                          onChange={(event) => updateGameField('accentB', event.target.value)}
+                          aria-label="Второй цвет акцента"
+                        />
+                      </div>
+                    </div>
+
+                    <label className="field">
+                      <span>Тип первого товара</span>
+                      <select
+                        className="admin-select"
+                        value={gameForm.firstType}
+                        onChange={(event) => updateGameField('firstType', event.target.value)}
+                      >
+                        {productTypes.map((type) => (
+                          <option key={type.id} value={type.id}>
+                            {type.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+
+                    {gameForm.firstType === 'currency' ? (
+                      <label className={`field${gameErrors.firstAmount ? ' has-error' : ''}`}>
+                        <span>Количество валюты *</span>
+                        <input
+                          type="number"
+                          min="1"
+                          value={gameForm.firstAmount}
+                          onChange={(event) => updateGameField('firstAmount', event.target.value)}
+                          placeholder="1000"
+                        />
+                        {gameErrors.firstAmount ? (
+                          <small className="field-error">{gameErrors.firstAmount}</small>
+                        ) : null}
+                      </label>
+                    ) : (
+                      <label className={`field${gameErrors.firstLabel ? ' has-error' : ''}`}>
+                        <span>Название товара *</span>
+                        <input
+                          value={gameForm.firstLabel}
+                          onChange={(event) => updateGameField('firstLabel', event.target.value)}
+                          placeholder="Стартовый набор"
+                        />
+                        {gameErrors.firstLabel ? (
+                          <small className="field-error">{gameErrors.firstLabel}</small>
+                        ) : null}
+                      </label>
+                    )}
+
+                    <label className={`field${gameErrors.firstPrice ? ' has-error' : ''}`}>
+                      <span>Цена первого товара, ₽ *</span>
+                      <input
+                        type="number"
+                        min="1"
+                        value={gameForm.firstPrice}
+                        onChange={(event) => updateGameField('firstPrice', event.target.value)}
+                        placeholder="499"
+                      />
+                      {gameErrors.firstPrice ? (
+                        <small className="field-error">{gameErrors.firstPrice}</small>
+                      ) : null}
+                    </label>
+                  </div>
+              <div className="admin-ai-prompt-actions">
+                <button type="submit" className="btn btn-primary" disabled={gameBusy}>
+                  <Icon name="plus" size={14} />{' '}
+                  {gameBusy ? 'Добавляем…' : 'Добавить игру'}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={() => setGameCreateOpen(false)}
+                  disabled={gameBusy}
+                >
+                  Отмена
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {gameEdit && (
+        <div
+          className="order-modal-shell"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Редактирование игры ${gameEdit.id}`}
+        >
+          <button
+            type="button"
+            className="drawer-overlay"
+            onClick={() => setGameEdit(null)}
+            aria-label="Закрыть редактирование игры"
+          />
+          <form className="order-modal admin-edit-modal" onSubmit={saveGameEdit} noValidate>
+            <header className="order-modal-head">
+              <div className="order-modal-title">
+                <b>Редактирование игры</b>
+                <span>{gameEdit.id}</span>
+              </div>
+              <button
+                type="button"
+                className="icon-btn small"
+                onClick={() => setGameEdit(null)}
+                aria-label="Закрыть"
+              >
+                <Icon name="close" size={16} />
+              </button>
+            </header>
+            <div className="order-modal-body">
+              <div className="form-grid">
+                <label className={`field${gameEditErrors.title ? ' has-error' : ''}`}>
+                  <span>Название игры *</span>
+                  <input
+                    value={gameEdit.form.title}
+                    onChange={(event) => updateGameEditField('title', event.target.value)}
+                  />
+                  {gameEditErrors.title ? (
+                    <small className="field-error">{gameEditErrors.title}</small>
+                  ) : null}
+                </label>
+
+                <label className="field">
+                  <span>Эмодзи-иконка</span>
+                  <input
+                    value={gameEdit.form.emoji}
+                    onChange={(event) => updateGameEditField('emoji', event.target.value)}
+                  />
+                </label>
+
+                <label className={`field${gameEditErrors.currency ? ' has-error' : ''}`}>
+                  <span>Валюта *</span>
+                  <input
+                    value={gameEdit.form.currency}
+                    onChange={(event) => updateGameEditField('currency', event.target.value)}
+                  />
+                  {gameEditErrors.currency ? (
+                    <small className="field-error">{gameEditErrors.currency}</small>
+                  ) : null}
+                </label>
+
+                <div className={`field${gameEditErrors.genres ? ' has-error' : ''}`}>
+                  <span>Жанры *</span>
+                  <div className="admin-genre-options" role="group" aria-label="Жанры игры">
+                    {editGenreOptions.map((genre) => {
+                      const active = gameEdit.form.genres.includes(genre)
+                      return (
+                        <button
+                          key={genre}
+                          type="button"
+                          aria-pressed={active}
+                          className={`admin-genre-option${active ? ' active' : ''}`}
+                          onClick={() => toggleGameEditGenre(genre)}
+                        >
+                          {genre}
+                        </button>
+                      )
+                    })}
+                  </div>
+                  <div className="admin-genre-custom">
+                    <input
+                      value={gameEditGenreDraft}
+                      onChange={(event) => setGameEditGenreDraft(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter') {
+                          event.preventDefault()
+                          addGameEditGenre()
+                        }
+                      }}
+                      placeholder="Свой жанр — впишите и нажмите «Добавить»"
+                      maxLength={40}
+                      aria-label="Свой жанр"
+                    />
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={addGameEditGenre}
+                      disabled={!gameEditGenreDraft.trim()}
+                    >
+                      Добавить
+                    </button>
+                  </div>
+                  {gameEditErrors.genres ? (
+                    <small className="field-error">{gameEditErrors.genres}</small>
+                  ) : (
+                    <small>Новый жанр сохранится в игре и появится в общем списке жанров</small>
+                  )}
+                </div>
+
+                <label className={`field${gameEditErrors.releaseYear ? ' has-error' : ''}`}>
+                  <span>Год выхода</span>
+                  <input
+                    type="number"
+                    min="1970"
+                    max="2100"
+                    value={gameEdit.form.releaseYear}
+                    onChange={(event) => updateGameEditField('releaseYear', event.target.value)}
+                  />
+                  {gameEditErrors.releaseYear ? (
+                    <small className="field-error">{gameEditErrors.releaseYear}</small>
+                  ) : null}
+                </label>
+
+                <label className="field">
+                  <span>Статус релиза</span>
+                  <select
+                    className="admin-select"
+                    value={gameEdit.form.releaseStatus}
+                    onChange={(event) =>
+                      updateGameEditField('releaseStatus', event.target.value)
+                    }
+                  >
+                    <option value="released">Игра вышла</option>
+                    <option value="preorder">Предзаказ — ещё не вышла</option>
+                  </select>
+                </label>
+
+                <label className="field">
+                  <span>Платформы</span>
+                  <input
+                    value={gameEdit.form.platform}
+                    onChange={(event) => updateGameEditField('platform', event.target.value)}
+                  />
+                </label>
+
+                <div className="field">
+                  <span>Цвета акцента</span>
+                  <div className="admin-color-row">
+                    <input
+                      type="color"
+                      value={gameEdit.form.accentA}
+                      onChange={(event) => updateGameEditField('accentA', event.target.value)}
+                      aria-label="Первый цвет акцента"
+                    />
+                    <input
+                      type="color"
+                      value={gameEdit.form.accentB}
+                      onChange={(event) => updateGameEditField('accentB', event.target.value)}
+                      aria-label="Второй цвет акцента"
+                    />
+                  </div>
+                </div>
+
+                <label className="field promo-label-wide">
+                  <span>Описание</span>
+                  <textarea
+                    rows={3}
+                    maxLength={500}
+                    value={gameEdit.form.description}
+                    onChange={(event) => updateGameEditField('description', event.target.value)}
+                  />
+                </label>
+
+                <label className="field promo-label-wide">
+                  <span>Особенности — по одной в строке</span>
+                  <textarea
+                    rows={3}
+                    value={gameEdit.form.features}
+                    onChange={(event) => updateGameEditField('features', event.target.value)}
+                  />
+                </label>
+              </div>
+              <div className="admin-ai-prompt-actions">
+                <button type="submit" className="btn btn-primary" disabled={gameListBusy}>
+                  <Icon name="check" size={14} />{' '}
+                  {gameListBusy ? 'Сохраняем…' : 'Сохранить игру'}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={() => setGameEdit(null)}
+                  disabled={gameListBusy}
+                >
+                  Отмена
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {productCreateOpen && (
+        <div
+          className="order-modal-shell"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Новый товар"
+        >
+          <button
+            type="button"
+            className="drawer-overlay"
+            onClick={() => setProductCreateOpen(false)}
+            aria-label="Закрыть добавление товара"
+          />
+          <form className="order-modal admin-edit-modal" onSubmit={submitProduct} noValidate>
+            <header className="order-modal-head">
+              <div className="order-modal-title">
+                <b>Новый товар</b>
+                <span>Появится на странице выбранной игры</span>
+              </div>
+              <button
+                type="button"
+                className="icon-btn small"
+                onClick={() => setProductCreateOpen(false)}
+                aria-label="Закрыть"
+              >
+                <Icon name="close" size={16} />
+              </button>
+            </header>
+            <div className="order-modal-body">
+                  <div className="form-grid">
+                    <div className={`field${productErrors.gameId ? ' has-error' : ''}`}>
+                      <label htmlFor="product-game-search">Игра *</label>
+                      <div className="product-game-combo">
+                        <input
+                          id="product-game-search"
+                          value={productGameSearch}
+                          onChange={(event) => handleProductGameInput(event.target.value)}
+                          onFocus={() => setProductGameOpen(true)}
+                          onBlur={() => setProductGameOpen(false)}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Escape') setProductGameOpen(false)
+                          }}
+                          placeholder="Начните вводить название игры"
+                          autoComplete="off"
+                          role="combobox"
+                          aria-expanded={productGameOpen}
+                          aria-controls="product-game-list"
+                          aria-autocomplete="list"
+                        />
+                        {productGameOpen && (
+                          <ul id="product-game-list" className="product-game-list" role="listbox">
+                            {filteredProductGames.length > 0 ? (
+                              filteredProductGames.map((game) => (
+                                <li key={game.id}>
+                                  <button
+                                    type="button"
+                                    role="option"
+                                    aria-selected={productForm.gameId === game.id}
+                                    className={productForm.gameId === game.id ? 'active' : ''}
+                                    onMouseDown={(event) => event.preventDefault()}
+                                    onClick={() => selectProductGame(game)}
+                                  >
+                                    {game.title}
+                                  </button>
+                                </li>
+                              ))
+                            ) : (
+                              <li className="product-game-empty">Игра не найдена</li>
+                            )}
+                          </ul>
+                        )}
+                      </div>
+                      {productErrors.gameId ? (
+                        <small className="field-error">{productErrors.gameId}</small>
+                      ) : (
+                        <small>Начните вводить название — список отфильтруется</small>
+                      )}
+                    </div>
+
+                    <label className="field">
+                      <span>Тип товара</span>
+                      <select
+                        className="admin-select"
+                        value={productForm.type}
+                        onChange={(event) => updateProductField('type', event.target.value)}
+                      >
+                        {productTypes.map((type) => (
+                          <option key={type.id} value={type.id}>
+                            {type.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+
+                    {productForm.type === 'currency' ? (
+                      <>
+                        <label className={`field${productErrors.amount ? ' has-error' : ''}`}>
+                          <span>Количество валюты *</span>
+                          <input
+                            type="number"
+                            min="1"
+                            value={productForm.amount}
+                            onChange={(event) => updateProductField('amount', event.target.value)}
+                            placeholder="2800"
+                          />
+                          {productErrors.amount ? (
+                            <small className="field-error">{productErrors.amount}</small>
+                          ) : (
+                            <small>Сколько единиц получит клиент</small>
+                          )}
+                        </label>
+                        <label className="field">
+                          <span>Бонус</span>
+                          <input
+                            type="number"
+                            min="0"
+                            value={productForm.bonus}
+                            onChange={(event) => updateProductField('bonus', event.target.value)}
+                            placeholder="300"
+                          />
+                          <small>Необязательно</small>
+                        </label>
+                      </>
+                    ) : (
+                      <label className={`field${productErrors.label ? ' has-error' : ''}`}>
+                        <span>Название *</span>
+                        <input
+                          value={productForm.label}
+                          onChange={(event) => updateProductField('label', event.target.value)}
+                          placeholder={
+                            productForm.type === 'subscription'
+                              ? 'Подписка на 1 месяц'
+                              : productForm.type === 'skin'
+                                ? 'Набор «Кибер-самурай»'
+                                : productForm.type === 'key'
+                                  ? 'Ключ активации Steam'
+                                  : 'Прокачка до 30 уровня'
+                          }
+                        />
+                        {productErrors.label ? (
+                          <small className="field-error">{productErrors.label}</small>
+                        ) : (
+                          <small>Как товар называется на странице игры</small>
+                        )}
+                      </label>
+                    )}
+
+                    <label className={`field${productErrors.price ? ' has-error' : ''}`}>
+                      <span>Цена, ₽ *</span>
+                      <input
+                        type="number"
+                        min="1"
+                        value={productForm.price}
+                        onChange={(event) => updateProductField('price', event.target.value)}
+                        placeholder="1799"
+                      />
+                      {productErrors.price ? (
+                        <small className="field-error">{productErrors.price}</small>
+                      ) : null}
+                    </label>
+
+                    <label className={`field${productErrors.oldPrice ? ' has-error' : ''}`}>
+                      <span>Старая цена, ₽</span>
+                      <input
+                        type="number"
+                        min="1"
+                        value={productForm.oldPrice}
+                        onChange={(event) => updateProductField('oldPrice', event.target.value)}
+                        placeholder="1999"
+                      />
+                      {productErrors.oldPrice ? (
+                        <small className="field-error">{productErrors.oldPrice}</small>
+                      ) : (
+                        <small>Показывает размер скидки</small>
+                      )}
+                    </label>
+
+                    <label className="check-field">
+                      <input
+                        type="checkbox"
+                        checked={productForm.popular}
+                        onChange={(event) => updateProductField('popular', event.target.checked)}
+                      />
+                      <span>Отметить как популярный</span>
+                    </label>
+                  </div>
+              <div className="admin-ai-prompt-actions">
+                <button type="submit" className="btn btn-primary" disabled={productBusy}>
+                  <Icon name="plus" size={14} />{' '}
+                  {productBusy ? 'Добавляем…' : 'Добавить товар'}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={() => setProductCreateOpen(false)}
+                  disabled={productBusy}
+                >
+                  Отмена
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {productEdit && (
+        <div
+          className="order-modal-shell"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Редактирование товара ${productEdit.productId}`}
+        >
+          <button
+            type="button"
+            className="drawer-overlay"
+            onClick={() => setProductEdit(null)}
+            aria-label="Закрыть редактирование товара"
+          />
+          <form className="order-modal admin-edit-modal" onSubmit={saveProductEdit} noValidate>
+            <header className="order-modal-head">
+              <div className="order-modal-title">
+                <b>Редактирование товара</b>
+                <span>
+                  {productEdit.gameTitle} · {productEdit.productId}
+                </span>
+              </div>
+              <button
+                type="button"
+                className="icon-btn small"
+                onClick={() => setProductEdit(null)}
+                aria-label="Закрыть"
+              >
+                <Icon name="close" size={16} />
+              </button>
+            </header>
+            <div className="order-modal-body">
+              <div className="form-grid">
+                <label className="field">
+                  <span>Тип товара</span>
+                  <select
+                    className="admin-select"
+                    value={productEdit.form.type}
+                    onChange={(event) =>
+                      updateProductEditField('type', event.target.value)
+                    }
+                  >
+                    {productTypes.map((type) => (
+                      <option key={type.id} value={type.id}>
+                        {type.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                {productEdit.form.type === 'currency' ? (
+                  <>
+                    <label
+                      className={`field${productEditErrors.amount ? ' has-error' : ''}`}
+                    >
+                      <span>Количество валюты *</span>
+                      <input
+                        type="number"
+                        min="1"
+                        value={productEdit.form.amount}
+                        onChange={(event) =>
+                          updateProductEditField('amount', event.target.value)
+                        }
+                      />
+                      {productEditErrors.amount ? (
+                        <small className="field-error">{productEditErrors.amount}</small>
+                      ) : null}
+                    </label>
+                    <label className="field">
+                      <span>Бонус</span>
+                      <input
+                        type="number"
+                        min="0"
+                        value={productEdit.form.bonus}
+                        onChange={(event) =>
+                          updateProductEditField('bonus', event.target.value)
+                        }
+                      />
+                    </label>
+                  </>
+                ) : (
+                  <label
+                    className={`field${productEditErrors.label ? ' has-error' : ''}`}
+                  >
+                    <span>Название *</span>
+                    <input
+                      value={productEdit.form.label}
+                      onChange={(event) =>
+                        updateProductEditField('label', event.target.value)
+                      }
+                    />
+                    {productEditErrors.label ? (
+                      <small className="field-error">{productEditErrors.label}</small>
+                    ) : null}
+                  </label>
+                )}
+
+                <label className={`field${productEditErrors.price ? ' has-error' : ''}`}>
+                  <span>Цена, ₽ *</span>
+                  <input
+                    type="number"
+                    min="1"
+                    value={productEdit.form.price}
+                    onChange={(event) =>
+                      updateProductEditField('price', event.target.value)
+                    }
+                  />
+                  {productEditErrors.price ? (
+                    <small className="field-error">{productEditErrors.price}</small>
+                  ) : null}
+                </label>
+
+                <label className={`field${productEditErrors.oldPrice ? ' has-error' : ''}`}>
+                  <span>Старая цена, ₽</span>
+                  <input
+                    type="number"
+                    min="1"
+                    value={productEdit.form.oldPrice}
+                    onChange={(event) =>
+                      updateProductEditField('oldPrice', event.target.value)
+                    }
+                  />
+                  {productEditErrors.oldPrice ? (
+                    <small className="field-error">{productEditErrors.oldPrice}</small>
+                  ) : null}
+                </label>
+
+                <label className="check-field">
+                  <input
+                    type="checkbox"
+                    checked={productEdit.form.popular}
+                    onChange={(event) =>
+                      updateProductEditField('popular', event.target.checked)
+                    }
+                  />
+                  <span>Отметить как популярный</span>
+                </label>
+
+                <label className="check-field promo-label-wide">
+                  <input
+                    type="checkbox"
+                    checked={productEdit.form.paused}
+                    onChange={(event) =>
+                      updateProductEditField('paused', event.target.checked)
+                    }
+                  />
+                  <span>
+                    Приостановить продажу — товар останется в каталоге, но купить его
+                    будет нельзя
+                  </span>
+                </label>
+              </div>
+              <div className="admin-ai-prompt-actions">
+                <button type="submit" className="btn btn-primary" disabled={productListBusy}>
+                  <Icon name="check" size={14} />{' '}
+                  {productListBusy ? 'Сохраняем…' : 'Сохранить товар'}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={() => setProductEdit(null)}
+                  disabled={productListBusy}
+                >
+                  Отмена
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {dbRecord && (
+        <div
+          className="order-modal-shell"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Запись таблицы ${dbRecord.id}`}
+        >
+          <button
+            type="button"
+            className="drawer-overlay"
+            onClick={() => setDbRecord(null)}
+            aria-label="Закрыть подробности записи"
+          />
+          <div className="order-modal db-record-modal">
+            <header className="order-modal-head">
+              <div className="order-modal-title">
+                <b>{dbRecord.label}</b>
+                <span>{dbRecord.id}</span>
+              </div>
+              <button
+                type="button"
+                className="icon-btn small"
+                onClick={() => setDbRecord(null)}
+                aria-label="Закрыть"
+              >
+                <Icon name="close" size={16} />
+              </button>
+            </header>
+            <div className="order-modal-body">
+              <dl className="db-record-list">
+                {dbRecord.columns.map((column, index) => (
+                  <div key={column}>
+                    <dt>{column}</dt>
+                    <dd>{formatDbCell(dbRecord.row[index])}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

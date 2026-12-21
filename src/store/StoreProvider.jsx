@@ -667,6 +667,31 @@ export function StoreProvider({ children }) {
     return data.product
   }, [syncCatalog])
 
+  const updateGame = useCallback(async (gameId, payload) => {
+    const data = await request(`/games/${gameId}`, { method: 'PATCH', body: payload })
+    await syncCatalog().catch(() => {})
+    return data.game
+  }, [syncCatalog])
+
+  const deleteGame = useCallback(async (gameId) => {
+    await request(`/games/${gameId}`, { method: 'DELETE' })
+    await syncCatalog().catch(() => {})
+  }, [syncCatalog])
+
+  const updateProduct = useCallback(async (gameId, productId, payload) => {
+    const data = await request(`/games/${gameId}/products/${productId}`, {
+      method: 'PATCH',
+      body: payload,
+    })
+    await syncCatalog().catch(() => {})
+    return data.product
+  }, [syncCatalog])
+
+  const deleteProduct = useCallback(async (gameId, productId) => {
+    await request(`/games/${gameId}/products/${productId}`, { method: 'DELETE' })
+    await syncCatalog().catch(() => {})
+  }, [syncCatalog])
+
   const setCountdownConfig = useCallback(async (payload) => {
     const data = await request('/countdown', { method: 'PUT', body: payload })
     setCountdown(data)
@@ -720,6 +745,16 @@ export function StoreProvider({ children }) {
     await request(`/ai/connections/${id}`, { method: 'DELETE' })
     await syncAiConnections().catch(() => {})
   }, [syncAiConnections])
+
+  // Просмотр таблиц БД: только администратор
+  const listAdminTables = useCallback(async () => {
+    const data = await request('/admin/tables')
+    return data.tables
+  }, [])
+
+  const getAdminTable = useCallback(async (tableId) => {
+    return request(`/admin/tables/${encodeURIComponent(tableId)}`)
+  }, [])
 
   // Сотрудники: администратор добавляет аккаунт, список команды обновляем сразу
   const createStaff = useCallback(async (payload) => {
@@ -783,7 +818,7 @@ export function StoreProvider({ children }) {
     }
   }, [])
 
-  const login = useCallback(async ({ email, password, captcha }) => {
+  const login = useCallback(async ({ email, password, captcha, totpCode }) => {
     const normalized = normalizeEmail(email)
     if (!normalized) {
       return { ok: false, field: 'email', message: 'Укажите e-mail' }
@@ -808,10 +843,17 @@ export function StoreProvider({ children }) {
           password,
           captchaId: captcha.captchaId,
           captchaAnswer: captcha.captchaAnswer,
+          ...(totpCode?.trim() ? { totpCode: totpCode.trim() } : {}),
         },
       })
       if (data.twoFactorRequired) {
-        return { ok: false, twoFactorRequired: true, challenge: data.challenge }
+        return {
+          ok: false,
+          twoFactorRequired: true,
+          challenge: data.challenge,
+          field: data.field,
+          message: data.error,
+        }
       }
       writeStorage('ggvault.token', data.token)
       setUser(data.user)
@@ -980,6 +1022,10 @@ export function StoreProvider({ children }) {
     manageOrder,
     createGame,
     createProduct,
+    updateGame,
+    deleteGame,
+    updateProduct,
+    deleteProduct,
     countdown,
     setCountdownConfig,
     clearCountdownConfig,
@@ -992,6 +1038,8 @@ export function StoreProvider({ children }) {
     setActiveAiConnection,
     deleteAiConnection,
     refreshAiConnections: syncAiConnections,
+    listAdminTables,
+    getAdminTable,
     games,
     promos,
     activatePromoFromLink,

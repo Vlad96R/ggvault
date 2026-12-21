@@ -24,7 +24,7 @@ import qrcode.image.svg
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, EmailStr, Field, model_validator
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import and_, func, inspect, or_, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as DBSession
 
@@ -192,6 +192,8 @@ class LoginInput(BaseModel):
     password: str = Field(min_length=1, max_length=128)
     captchaId: str | None = Field(default=None, min_length=8, max_length=64)
     captchaAnswer: str | None = Field(default=None, min_length=1, max_length=8)
+    # Необязательный код 2FA: если передан, вход завершается в один шаг
+    totpCode: str | None = Field(default=None, max_length=16)
 
 
 class VerifyEmailInput(BaseModel):
@@ -359,6 +361,8 @@ def product_to_dict(product: Product) -> dict[str, Any]:
         result["oldPrice"] = product.old_price
     if product.popular:
         result["popular"] = True
+    if product.paused:
+        result["paused"] = True
     return result
 
 
@@ -408,6 +412,8 @@ class ProductInput(BaseModel):
     oldPrice: int | None = Field(default=None, ge=1, le=PRICE_MAX)
     bonus: int | None = Field(default=None, ge=0, le=AMOUNT_MAX)
     popular: bool = False
+    # Приостановка продажи: товар остаётся в каталоге, но недоступен для покупки
+    paused: bool = False
 
     @model_validator(mode="after")
     def check_kind_fields(self) -> "ProductInput":
@@ -493,6 +499,27 @@ class GameCreateInput(BaseModel):
     products: list[ProductInput] = Field(min_length=1, max_length=10)
 
 
+class GameUpdateInput(BaseModel):
+    """Редактирование игры: передаются только изменённые поля."""
+
+    title: str | None = Field(default=None, min_length=1, max_length=60)
+    emoji: str | None = Field(default=None, max_length=8)
+    currency: str | None = Field(default=None, min_length=1, max_length=30)
+    category: str | None = Field(default=None, min_length=1, max_length=40)
+    genres: list[Annotated[str, Field(min_length=1, max_length=40)]] | None = Field(
+        default=None, max_length=8
+    )
+    releaseYear: int | None = Field(default=None, ge=1970, le=2100)
+    releaseStatus: str | None = Field(default=None, pattern="^(released|preorder)$")
+    platform: str | None = Field(default=None, max_length=80)
+    description: str | None = Field(default=None, max_length=500)
+    features: list[Annotated[str, Field(min_length=1, max_length=FEATURE_MAX)]] | None = Field(
+        default=None, max_length=5
+    )
+    accentA: str | None = Field(default=None, pattern="^#[0-9a-fA-F]{6}$")
+    accentB: str | None = Field(default=None, pattern="^#[0-9a-fA-F]{6}$")
+
+
 class PromoInput(BaseModel):
     """Промокод: скидка, минимальная сумма заказа и срок (или бессрочный)."""
 
@@ -530,10 +557,11 @@ class AiConnectionInput(BaseModel):
 
 
 class AiConnectionUpdateInput(BaseModel):
-    """Изменение подключения: выбор активной нейросети и/или её промпта."""
+    """Изменение подключения: выбор активной нейросети, промпт и/или API-ключ."""
 
     isActive: bool | None = None
     prompt: str | None = Field(default=None, max_length=AI_PROMPT_MAX)
+    apiKey: str | None = Field(default=None, max_length=512)
 
 
 # ---------- Вспомогательное ----------
@@ -1450,9 +1478,22 @@ def login(payload: LoginInput, db: DBSession = Depends(get_db)) -> dict[str, Any
             status_code=401,
             detail={"message": "Неверный пароль", "field": "password"},
         )
-    # Двухфакторная защита: сначала временный challenge, затем код из приложения
+    # Двухфакторная защита: код можно прислать сразу вместе с паролем,
+    # иначе выдаём временный challenge для второго шага
     if user.totp_enabled:
-        return {"twoFactorRequired": True, "challenge": issue_login_challenge(db, user)}
+        code = (payload.totpCode or "").strip().upper()
+        if not code:
+            return {"twoFactorRequired": True, "challenge": issue_login_challenge(db, user)}
+        totp = pyotp.TOTP(user.totp_secret or "")
+        if totp.verify(code, valid_window=1) or _use_backup_code(db, user, code):
+            token = make_session(db, user)
+            return {"token": token, "user": user_to_dict(user)}
+        return {
+            "twoFactorRequired": True,
+            "challenge": issue_login_challenge(db, user),
+            "error": "Неверный код подтверждения",
+            "field": "code",
+        }
     token = make_session(db, user)
     return {"token": token, "user": user_to_dict(user)}
 
@@ -1834,6 +1875,14 @@ def create_order(
                 },
             )
         game, product = entry
+        if product.paused:
+            raise HTTPException(
+                status_code=400,
+                detail={
+                    "message": f"Товар {game.title} снят с продажи — выберите другой",
+                    "field": "items",
+                },
+            )
         price = product.price
         subtotal += price * item.qty
         order_items.append(
@@ -2608,6 +2657,14 @@ def update_ai_connection(
         connection.is_active = payload.isActive
     if payload.prompt is not None:
         connection.prompt = payload.prompt.strip()
+    if payload.apiKey is not None:
+        api_key = payload.apiKey.strip()
+        if not api_key:
+            raise HTTPException(
+                status_code=400,
+                detail={"message": "Укажите API-ключ", "field": "apiKey"},
+            )
+        connection.api_key = api_key
     connection.updated_at = utcnow()
     db.commit()
     return {"connection": ai_connection_to_dict(connection)}
@@ -2625,6 +2682,93 @@ def delete_ai_connection(
     db.delete(connection)
     db.commit()
     return {"ok": True}
+
+
+# ---------- Просмотр таблиц БД (только администратор) ----------
+
+# Человекочитаемые названия таблиц для вкладки «Таблицы»
+ADMIN_TABLE_LABELS = {
+    "users": "Сотрудники и пользователи",
+    "orders": "Заказы",
+    "order_items": "Позиции заказов",
+    "products": "Товары",
+    "games": "Игры",
+    "reviews": "Отзывы",
+    "chat_requests": "Обращения из чата",
+    "order_keys": "Ключи в заказах",
+    "key_stock": "Пул ключей",
+    "payment_methods": "Способы оплаты",
+    "ai_connections": "Нейросети",
+    "site_settings": "Настройки сайта",
+    "email_messages": "Письма",
+    "backup_codes": "Резервные коды 2FA",
+    "email_codes": "Коды подтверждения почты",
+}
+# Технические таблицы сессий и одноразовых токенов не показываем
+ADMIN_TABLE_HIDDEN = {"sessions", "login_challenges", "captcha_challenges"}
+# Секретные колонки не отдаём даже администратору
+ADMIN_COLUMN_HIDDEN = {"password_hash", "totp_secret", "code_hash", "token", "api_key"}
+
+
+def _db_value(value: Any) -> Any:
+    """Дата/время и прочие типы -> JSON-совместимое значение."""
+    if isinstance(value, (datetime, date)):
+        return value.isoformat()
+    return value
+
+
+@app.get("/api/admin/tables")
+def list_admin_tables(
+    user: User = Depends(require_admin),
+    db: DBSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Список таблиц БД для просмотра в панели администратора."""
+    names = [
+        name
+        for name in inspect(db.get_bind()).get_table_names()
+        if name not in ADMIN_TABLE_HIDDEN
+    ]
+    # Сначала основные таблицы сайта, затем остальные по алфавиту
+    priority = ["orders", "users", "products", "games"]
+    names.sort(key=lambda name: (priority.index(name) if name in priority else len(priority), name))
+    return {
+        "tables": [
+            {"id": name, "label": ADMIN_TABLE_LABELS.get(name, name)} for name in names
+        ]
+    }
+
+
+@app.get("/api/admin/tables/{table_name}")
+def get_admin_table(
+    table_name: str,
+    user: User = Depends(require_admin),
+    db: DBSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Содержимое таблицы БД (до 500 строк) без секретных колонок."""
+    inspector = inspect(db.get_bind())
+    if table_name not in inspector.get_table_names() or table_name in ADMIN_TABLE_HIDDEN:
+        raise HTTPException(status_code=404, detail={"message": "Таблица не найдена"})
+    columns = [
+        column["name"]
+        for column in inspector.get_columns(table_name)
+        if column["name"] not in ADMIN_COLUMN_HIDDEN
+    ]
+    if not columns:
+        raise HTTPException(status_code=404, detail={"message": "Таблица не найдена"})
+    quoted = ", ".join(f'"{name}"' for name in columns)
+    safe_table = table_name.replace('"', '""')
+    rows = db.execute(
+        text(f'SELECT {quoted} FROM "{safe_table}" LIMIT 500')
+    ).all()
+    total = db.execute(text(f'SELECT COUNT(*) FROM "{safe_table}"')).scalar_one()
+    return {
+        "id": table_name,
+        "label": ADMIN_TABLE_LABELS.get(table_name, table_name),
+        "columns": columns,
+        "rows": [[_db_value(value) for value in row] for row in rows],
+        "total": total,
+        "limit": 500,
+    }
 
 
 # ---------- Каталог в БД ----------
@@ -2676,10 +2820,10 @@ def clear_countdown(
 @app.post("/api/games", status_code=201)
 def create_game(
     payload: GameCreateInput,
-    user: User = Depends(require_admin),
+    user: User = Depends(require_staff),
     db: DBSession = Depends(get_db),
 ) -> dict[str, Any]:
-    """Новая игра каталога; игра и товары сохраняются в БД."""
+    """Новая игра каталога; игра и товары сохраняются в БД. Доступно всей смене."""
     category = payload.category.strip()
     genres = [genre.strip() for genre in payload.genres if genre.strip()] or [category]
     game = Game(
@@ -2713,6 +2857,7 @@ def create_game(
                 old_price=item.oldPrice,
                 bonus=item.bonus if item.type == "currency" else None,
                 popular=item.popular,
+                paused=item.paused,
                 position=position,
             )
         )
@@ -2725,10 +2870,10 @@ def create_game(
 def create_game_product(
     game_id: str,
     payload: ProductInput,
-    user: User = Depends(require_admin),
+    user: User = Depends(require_staff),
     db: DBSession = Depends(get_db),
 ) -> dict[str, Any]:
-    """Новый товар в существующей игре каталога."""
+    """Новый товар в существующей игре каталога. Доступно всей смене."""
     game = db.get(Game, game_id)
     if game is None:
         raise HTTPException(status_code=404, detail={"message": "Игра не найдена в каталоге"})
@@ -2742,11 +2887,127 @@ def create_game_product(
         old_price=payload.oldPrice,
         bonus=payload.bonus if payload.type == "currency" else None,
         popular=payload.popular,
+        paused=payload.paused,
         position=len(game.products),
     )
     db.add(product)
     db.commit()
     return {"gameId": game_id, "product": product_to_dict(product)}
+
+
+@app.patch("/api/games/{game_id}")
+def update_game(
+    game_id: str,
+    payload: GameUpdateInput,
+    user: User = Depends(require_admin),
+    db: DBSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Редактирование игры каталога (только администратор)."""
+    game = db.get(Game, game_id)
+    if game is None:
+        raise HTTPException(status_code=404, detail={"message": "Игра не найдена в каталоге"})
+    if payload.title is not None:
+        game.title = payload.title.strip()
+    if payload.emoji is not None:
+        game.emoji = payload.emoji.strip() or "🎮"
+    if payload.currency is not None:
+        game.currency = payload.currency.strip()
+    if payload.category is not None:
+        game.category = payload.category.strip()
+    if payload.genres is not None:
+        genres = [genre.strip() for genre in payload.genres if genre.strip()]
+        if genres:
+            game.genres_json = json.dumps(genres, ensure_ascii=False)
+            if payload.category is None:
+                game.category = genres[0]
+    if payload.releaseYear is not None:
+        game.release_year = payload.releaseYear
+    if payload.releaseStatus is not None:
+        game.release_status = payload.releaseStatus
+    if payload.platform is not None:
+        game.platform = payload.platform.strip()
+    if payload.description is not None:
+        game.description = payload.description.strip()
+    if payload.features is not None:
+        game.features_json = json.dumps(
+            [feature.strip() for feature in payload.features if feature.strip()],
+            ensure_ascii=False,
+        )
+    if payload.accentA is not None or payload.accentB is not None:
+        accent = game.accent
+        if payload.accentA is not None:
+            accent[0] = payload.accentA
+        if payload.accentB is not None:
+            accent[1] = payload.accentB
+        game.accent_json = json.dumps(accent)
+    db.commit()
+    return {"game": game_to_dict(game)}
+
+
+@app.delete("/api/games/{game_id}")
+def delete_game(
+    game_id: str,
+    user: User = Depends(require_admin),
+    db: DBSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Удаление игры вместе с её товарами (только администратор)."""
+    game = db.get(Game, game_id)
+    if game is None:
+        raise HTTPException(status_code=404, detail={"message": "Игра не найдена в каталоге"})
+    # Если эта игра выбрана для баннера отсчёта — убираем настройку
+    if get_setting(db, COUNTDOWN_GAME_KEY) == game_id:
+        set_setting(db, COUNTDOWN_GAME_KEY, None)
+        set_setting(db, COUNTDOWN_DATE_KEY, None)
+    db.delete(game)
+    db.commit()
+    return {"ok": True}
+
+
+@app.patch("/api/games/{game_id}/products/{product_id}")
+def update_game_product(
+    game_id: str,
+    product_id: str,
+    payload: ProductInput,
+    user: User = Depends(require_admin),
+    db: DBSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Редактирование товара игры (только администратор)."""
+    found = find_catalog_product(db, game_id, product_id)
+    if found is None:
+        raise HTTPException(status_code=404, detail={"message": "Товар не найден"})
+    _, product = found
+    product.type = payload.type
+    product.amount = payload.amount if payload.type == "currency" else None
+    product.label = (payload.label or "").strip() or None
+    product.price = payload.price
+    product.old_price = payload.oldPrice
+    product.bonus = payload.bonus if payload.type == "currency" else None
+    product.popular = payload.popular
+    product.paused = payload.paused
+    db.commit()
+    return {"gameId": game_id, "product": product_to_dict(product)}
+
+
+@app.delete("/api/games/{game_id}/products/{product_id}")
+def delete_game_product(
+    game_id: str,
+    product_id: str,
+    user: User = Depends(require_admin),
+    db: DBSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Удаление товара игры (только администратор)."""
+    found = find_catalog_product(db, game_id, product_id)
+    if found is None:
+        raise HTTPException(status_code=404, detail={"message": "Товар не найден"})
+    game, product = found
+    if len(game.products) <= 1:
+        raise HTTPException(
+            status_code=400,
+            detail={"message": "В игре должен остаться хотя бы один товар"},
+        )
+    db.delete(product)
+    db.commit()
+    return {"ok": True}
 
 
 # ---------- Чат поддержки ----------
@@ -3169,6 +3430,19 @@ def ensure_order_columns() -> None:
             print("Добавлено поле loyalty_percent в таблицу orders")
 
 
+def ensure_product_columns() -> None:
+    """Добавляет paused в уже существующую таблицу products (SQLite)."""
+    with engine.begin() as connection:
+        columns = {
+            row[1] for row in connection.exec_driver_sql("PRAGMA table_info(products)")
+        }
+        if columns and "paused" not in columns:
+            connection.exec_driver_sql(
+                "ALTER TABLE products ADD COLUMN paused BOOLEAN NOT NULL DEFAULT 0"
+            )
+            print("Добавлено поле paused в таблицу products")
+
+
 def ensure_reviews_schema() -> None:
     """Приводит таблицу reviews к новой схеме (SQLite).
 
@@ -3274,6 +3548,7 @@ def seed() -> None:
     ensure_ai_prompt_column()
     ensure_user_columns()
     ensure_order_columns()
+    ensure_product_columns()
     ensure_reviews_schema()
     with SessionLocal() as db:
         seed_catalog(db)

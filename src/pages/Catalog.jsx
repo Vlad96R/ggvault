@@ -38,6 +38,19 @@ export default function Catalog() {
   const activeType = typeOptions.some((option) => option.id === requestedType)
     ? requestedType
     : 'all'
+  // Стандартные жанры + свои, добавленные через админку (подхватываются сами)
+  const genreOptions = useMemo(() => {
+    const extras = new Set()
+    games.forEach((game) => {
+      ;(game.genres ?? []).forEach((genre) => {
+        if (genre && !genres.includes(genre)) extras.add(genre)
+      })
+    })
+    return [
+      ...genres,
+      ...[...extras].sort((a, b) => a.localeCompare(b, 'ru', { sensitivity: 'base' })),
+    ]
+  }, [games])
   // Жанры можно выбирать несколькими: genre=RPG,MMO (старый одиночный тоже работает)
   const genreParam = searchParams.get('genre') ?? ''
   const activeGenres = useMemo(
@@ -45,8 +58,11 @@ export default function Catalog() {
       genreParam
         .split(',')
         .map((item) => item.trim())
-        .filter((item, index, list) => genres.includes(item) && list.indexOf(item) === index),
-    [genreParam],
+        .filter(
+          (item, index, list) =>
+            genreOptions.includes(item) && list.indexOf(item) === index,
+        ),
+    [genreParam, genreOptions],
   )
   const years = useMemo(
     () =>
@@ -110,7 +126,7 @@ export default function Catalog() {
     })
     const genreBaseCount = yearGames.length
 
-    const genreCounts = genres.reduce((acc, genre) => {
+    const genreCounts = genreOptions.reduce((acc, genre) => {
       acc[genre] = yearGames.filter((game) => (game.genres ?? [game.category]).includes(genre))
         .length
       return acc
@@ -138,7 +154,7 @@ export default function Catalog() {
       })
 
     return { filteredGames: result, typeCounts: counts, genreCounts, genreBaseCount }
-  }, [activeGenres, activeStatus, activeType, games, query, sort, yearFrom, yearTo])
+  }, [activeGenres, activeStatus, activeType, games, genreOptions, query, sort, yearFrom, yearTo])
 
   const handleQueryChange = (value) => {
     const next = new URLSearchParams(searchParams)
@@ -302,7 +318,7 @@ export default function Catalog() {
                       <span>Все жанры</span>
                       <span className="filter-count">{genreBaseCount}</span>
                     </button>
-                    {genres.map((genre) => {
+                    {genreOptions.map((genre) => {
                       const active = activeGenres.includes(genre)
                       return (
                         <button

@@ -67,7 +67,8 @@ export default function GamePage() {
   const selected = useMemo(
     () =>
       typeProducts.find((product) => product.id === selectedId) ??
-      typeProducts.find((product) => product.popular) ??
+      typeProducts.find((product) => product.popular && !product.paused) ??
+      typeProducts.find((product) => !product.paused) ??
       typeProducts[0],
     [selectedId, typeProducts],
   )
@@ -119,13 +120,13 @@ export default function GamePage() {
   }
 
   const handleAdd = () => {
-    if (!selected) return
+    if (!selected || selected.paused) return
     addToCart(game, selected, qty)
     saveNickname()
   }
 
   const handleBuyNow = () => {
-    if (!selected) return
+    if (!selected || selected.paused) return
     addToCart(game, selected, qty)
     saveNickname()
     navigate('/checkout')
@@ -191,10 +192,6 @@ export default function GamePage() {
                 </span>
                 <span>{game.reviews.toLocaleString('ru-RU')} отзывов</span>
                 <span className="dot" />
-                <span className="game-hero-delivery">
-                  <Icon name="bolt" size={14} /> {game.delivery}
-                </span>
-                <span className="dot" />
                 <span>{game.platform}</span>
                 {game.releaseYear ? (
                   <>
@@ -229,9 +226,6 @@ export default function GamePage() {
                     label="Цены и наличие обновляются автоматически"
                   />
                 </div>
-                <span className="panel-badge">
-                  <Icon name="bolt" size={13} /> Выдача {game.delivery}
-                </span>
               </div>
 
               <div className="type-tabs" role="tablist" aria-label="Тип товара">
@@ -264,7 +258,10 @@ export default function GamePage() {
                       type="button"
                       role="radio"
                       aria-checked={active}
-                      className={`pack-card${active ? ' active' : ''}`}
+                      className={`pack-card${active ? ' active' : ''}${
+                        product.paused ? ' is-paused' : ''
+                      }`}
+                      disabled={product.paused}
                       onClick={() => setSelectedId(product.id)}
                     >
                       <span className="pack-top">
@@ -272,6 +269,9 @@ export default function GamePage() {
                           {active && <Icon name="check" size={12} />}
                         </span>
                         <span className="pack-badges">
+                          {product.paused && (
+                            <span className="pack-badge paused">Продажа приостановлена</span>
+                          )}
                           {product.popular && <span className="pack-badge hot">Хит продаж</span>}
                           {off > 0 && <span className="pack-badge off">−{off}%</span>}
                         </span>
@@ -347,16 +347,21 @@ export default function GamePage() {
                   <b>{formatPrice(currentTotal)}</b>
                   {savings > 0 && <em>Выгода {formatPrice(savings)}</em>}
                 </div>
-                {!isStaff && (
-                  <div className="purchase-actions">
-                    <button type="button" className="btn btn-ghost" onClick={handleAdd}>
-                      <Icon name="cart" size={17} /> В корзину
-                    </button>
-                    <button type="button" className="btn btn-primary" onClick={handleBuyNow}>
-                      Купить сейчас <Icon name="arrowRight" size={16} />
-                    </button>
-                  </div>
-                )}
+                {!isStaff &&
+                  (selected?.paused ? (
+                    <p className="purchase-paused" role="status">
+                      Продажа этого товара приостановлена — выберите другой пакет
+                    </p>
+                  ) : (
+                    <div className="purchase-actions">
+                      <button type="button" className="btn btn-ghost" onClick={handleAdd}>
+                        <Icon name="cart" size={17} /> В корзину
+                      </button>
+                      <button type="button" className="btn btn-primary" onClick={handleBuyNow}>
+                        Купить сейчас <Icon name="arrowRight" size={16} />
+                      </button>
+                    </div>
+                  ))}
               </div>
 
               <div className="guarantees">
@@ -394,10 +399,6 @@ export default function GamePage() {
                 <div>
                   <span>Платформы</span>
                   <b>{game.platform}</b>
-                </div>
-                <div>
-                  <span>Среднее время</span>
-                  <b>{game.delivery}</b>
                 </div>
                 <div>
                   <span>Регион</span>
@@ -440,7 +441,7 @@ export default function GamePage() {
                     <p>
                       {isKey
                         ? 'Ключ активации придёт на почту сразу после оплаты и появится в разделе «Мои заказы» — оператор не нужен.'
-                        : `Валюта появится в игре в среднем за ${game.delivery}. Статус заказа — в разделе «Мои заказы».`}
+                        : 'Валюта появится в игре после оплаты. Статус заказа — в разделе «Мои заказы».'}
                     </p>
                   </div>
                 </li>
@@ -467,10 +468,6 @@ export default function GamePage() {
                 <div>
                   <dt>58k+</dt>
                   <dd>заказов</dd>
-                </div>
-                <div>
-                  <dt>{game.delivery}</dt>
-                  <dd>доставка</dd>
                 </div>
               </dl>
               <ul className="seller-list">

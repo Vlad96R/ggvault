@@ -20,6 +20,7 @@ import NotFound from './pages/NotFound.jsx'
 import Orders from './pages/Orders.jsx'
 import Finder from './pages/Finder.jsx'
 import Register from './pages/Register.jsx'
+import Reviews from './pages/Reviews.jsx'
 import { useStore } from './store/context.js'
 
 const pageTitles = {
@@ -33,6 +34,7 @@ const pageTitles = {
   '/register': 'Регистрация — GGVAULT',
   '/faq': 'Вопросы и ответы — GGVAULT',
   '/contacts': 'Контакты и поддержка — GGVAULT',
+  '/reviews': 'Отзывы клиентов — GGVAULT',
 }
 
 function AuthOnly({ children }) {
@@ -65,6 +67,8 @@ export default function App() {
   // Чат поддержки — клиентский виджет. У сотрудников вместо него панель
   // «Обращения из чата» в центре заказов, поэтому лаунчер им не показываем
   const showSupportChat = !isStaffRole(user?.role)
+  // На входе и регистрации — только форма, без шапки и подвала
+  const isAuthPage = pathname === '/login' || pathname === '/register'
 
   useEffect(() => {
     const game = pathname.startsWith('/game/')
@@ -78,7 +82,7 @@ export default function App() {
   return (
     <>
       <ScrollToTop />
-      <Header />
+      {!isAuthPage && <Header />}
       <main>
         <Routes>
           <Route path="/" element={<Home />} />
@@ -106,10 +110,11 @@ export default function App() {
           <Route path="/register" element={<Register />} />
           <Route path="/faq" element={<Faq />} />
           <Route path="/contacts" element={<Contacts />} />
+          <Route path="/reviews" element={<Reviews />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>
-      <Footer />
+      {!isAuthPage && <Footer />}
       <CartDrawer />
       {showSupportChat && <SupportChat />}
       {/* Окно уведомлений о новых сообщениях в чате — только для смены */}

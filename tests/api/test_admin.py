@@ -58,3 +58,28 @@ def test_admin_creates_staff_account(client: TestClient, admin_headers, unique_e
     login = client.post("/api/login", json={"email": email, "password": "secret123"})
     assert login.status_code == 200
     assert login.json()["user"]["role"] == "operator"
+
+
+def test_admin_views_database_tables(client: TestClient, admin_headers, operator_headers, user):
+    # Список таблиц доступен только администратору
+    assert client.get("/api/admin/tables", headers=user["headers"]).status_code == 403
+    assert client.get("/api/admin/tables", headers=operator_headers).status_code == 403
+
+    listed = client.get("/api/admin/tables", headers=admin_headers)
+    assert listed.status_code == 200
+    ids = [table["id"] for table in listed.json()["tables"]]
+    assert {"orders", "users", "products", "games"} <= set(ids)
+    assert "sessions" not in ids
+
+    orders = client.get("/api/admin/tables/orders", headers=admin_headers)
+    assert orders.status_code == 200
+    assert "columns" in orders.json() and "rows" in orders.json()
+
+    # Секретные колонки не отдаются
+    users = client.get("/api/admin/tables/users", headers=admin_headers).json()
+    assert "password_hash" not in users["columns"]
+    assert "totp_secret" not in users["columns"]
+
+    # Неизвестная и скрытая таблицы — 404
+    assert client.get("/api/admin/tables/nope", headers=admin_headers).status_code == 404
+    assert client.get("/api/admin/tables/sessions", headers=admin_headers).status_code == 404

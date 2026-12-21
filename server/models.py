@@ -431,6 +431,8 @@ class Product(Base):
     old_price: Mapped[int | None] = mapped_column(Integer, nullable=True)
     bonus: Mapped[int | None] = mapped_column(Integer, nullable=True)
     popular: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Продажа приостановлена: товар виден в каталоге, но его нельзя купить
+    paused: Mapped[bool] = mapped_column(Boolean, default=False)
     # порядок сортировки как в каталоге-сиде
     position: Mapped[int] = mapped_column(Integer, default=0)
 

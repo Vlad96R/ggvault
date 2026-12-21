@@ -17,7 +17,7 @@ const helpLinks = [
   { to: '/orders', label: 'Мои заказы' },
   { to: '/login', label: 'Вход в аккаунт' },
   { to: '/register', label: 'Регистрация' },
-  { to: '/#reviews', label: 'Отзывы' },
+  { to: '/reviews', label: 'Отзывы' },
 ]
 
 export default function Footer() {

@@ -9,7 +9,7 @@ const navLinks = [
   { to: '/catalog', label: 'Каталог' },
   { to: '/finder', label: 'Подбор игры для тебя' },
   { to: '/#how', label: 'Как это работает' },
-  { to: '/#reviews', label: 'Отзывы' },
+  { to: '/reviews', label: 'Отзывы' },
   { to: '/faq', label: 'FAQ' },
   { to: '/contacts', label: 'Контакты' },
 ]

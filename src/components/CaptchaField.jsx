@@ -93,7 +93,7 @@ export default function CaptchaField({ onChange, error, resetSignal = 0 }) {
         autoComplete="off"
         aria-invalid={Boolean(error)}
       />
-      {error ? <small className="field-error">{error}</small> : <small>Одноразовый вопрос — после отправки появится новый</small>}
+      {error ? <small className="field-error">{error}</small> : null}
     </label>
   )
 }
