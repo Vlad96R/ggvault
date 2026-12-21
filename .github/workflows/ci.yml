@@ -77,6 +77,13 @@ jobs:
       - name: DEBUG DB state after playwright run
         if: always()
         run: |
+          echo "=== живые процессы:"
+          pgrep -af "uvicorn|vite" | head -5 || true
+          for p in $(pgrep -f uvicorn); do echo "PID $p env:"; tr '\0' '\n' < /proc/$p/environ 2>/dev/null | grep -E "GGVAULT|^TMP" | head -5; done
+          echo "=== поиск ggvault*.db по всей системе:"
+          find / -xdev -name "ggvault*.db*" 2>/dev/null | head -10
+          echo "=== server/ локально:"
+          ls -la server/*.db* 2>/dev/null || echo "в server/ нет .db"
           echo "=== /tmp/ggvault-e2e.db* после прогона:"
           ls -la /tmp/ggvault-e2e.db* 2>/dev/null || echo "файлов нет"
           python -c "import sqlite3; con=sqlite3.connect('file:/tmp/ggvault-e2e.db?mode=ro', uri=True); print('таблиц:', len(con.execute(\"SELECT name FROM sqlite_master WHERE type='table'\").fetchall()))" 2>&1 || true
