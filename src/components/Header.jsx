@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import Icon from './Icon.jsx'
+import LogoMark from './LogoMark.jsx'
 import { isStaffRole, staffRoles } from '../data/staff.js'
 import { useStore } from '../store/context.js'
 
@@ -38,24 +39,10 @@ export default function Header() {
   return (
     <>
       <header className="site-header">
-      <div className="top-strip">
-        <div className="container top-strip-inner">
-          <span>
-            <Icon name="bolt" size={14} /> Доставка от 1 минуты
-          </span>
-          <span className="top-strip-promo">
-            <Icon name="gift" size={14} /> Промокод <b>GG10</b> — скидка 10% на первый заказ
-          </span>
-          <span className="top-strip-rating">
-            <Icon name="star" size={14} /> 4.9 / 5 — 58 000+ заказов
-          </span>
-        </div>
-      </div>
-
       <div className="container header-inner">
         <Link to="/" className="logo">
           <span className="logo-mark" aria-hidden="true">
-            G
+            <LogoMark />
           </span>
           <span className="logo-text">
             GG<span>VAULT</span>

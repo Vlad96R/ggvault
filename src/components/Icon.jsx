@@ -208,6 +208,51 @@ const paths = {
       <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
     </>
   ),
+  btc: (
+    <>
+      <path d="M10 5v14" />
+      <path d="M10 5h3.5a2.75 2.75 0 0 1 0 5.5H10" />
+      <path d="M10 10.5h4a2.75 2.75 0 0 1 0 5.5h-4" />
+      <path d="M11.5 2.6V5" />
+      <path d="M14 2.6V5" />
+      <path d="M11.5 19v2.4" />
+      <path d="M14 19v2.4" />
+    </>
+  ),
+  wallet: (
+    <>
+      <path d="M21 12V7H5a2 2 0 0 1 0-4h14v4" />
+      <path d="M3 5v14a2 2 0 0 0 2 2h16v-5" />
+      <path d="M18 12a2 2 0 0 0 0 4h4v-4Z" />
+    </>
+  ),
+  qr: (
+    <>
+      <rect x="4" y="4" width="6.5" height="6.5" rx="1.3" />
+      <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.3" />
+      <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.3" />
+      <rect x="13.5" y="13.5" width="3" height="3" rx="0.6" />
+      <rect x="18.2" y="18.2" width="2.3" height="2.3" rx="0.5" />
+      <path d="M20.5 13.5v3" />
+      <path d="M13.5 20.5h3" />
+    </>
+  ),
+  target: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <circle cx="12" cy="12" r="4.5" />
+      <circle cx="12" cy="12" r="1" fill="currentColor" stroke="none" />
+    </>
+  ),
+  gamepad: (
+    <>
+      <path d="M7 8.5h10a4.75 4.75 0 0 1 4.75 4.75c0 3-1 5.25-2.9 5.25-1.15 0-1.7-.7-2.45-1.5-.55-.6-1.2-.9-2-.9H9.6c-.8 0-1.45.3-2 .9-.75.8-1.3 1.5-2.45 1.5-1.9 0-2.9-2.25-2.9-5.25A4.75 4.75 0 0 1 7 8.5Z" />
+      <path d="M7.5 10.8v3.4" />
+      <path d="M5.8 12.5h3.4" />
+      <circle cx="16" cy="11.6" r="0.9" fill="currentColor" stroke="none" />
+      <circle cx="18.4" cy="13.6" r="0.9" fill="currentColor" stroke="none" />
+    </>
+  ),
 }
 
 export default function Icon({ name, size = 20, className = '', strokeWidth = 1.7, ...rest }) {

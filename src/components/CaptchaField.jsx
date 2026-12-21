@@ -4,9 +4,12 @@ import { useStore } from '../store/context.js'
 
 // Математическая капча: вопрос с сервера, одноразовый ответ.
 // Наверх отдаёт собранный объект { captchaId, captchaAnswer } через onChange.
+// Если сервер сообщил disabled: true (тестовый режим) — поле скрыто, а наверх
+// уходит { disabled: true }, чтобы валидация форм капчу не требовала.
 export default function CaptchaField({ onChange, error, resetSignal = 0 }) {
   const { fetchCaptcha } = useStore()
   const [challenge, setChallenge] = useState(null) // { captchaId, question }
+  const [captchaOff, setCaptchaOff] = useState(false)
   const [loading, setLoading] = useState(true)
   const [answer, setAnswer] = useState('')
   const collectedRef = useRef({ captchaId: null, captchaAnswer: '' })
@@ -19,6 +22,11 @@ export default function CaptchaField({ onChange, error, resetSignal = 0 }) {
     fetchCaptcha()
       .then((data) => {
         if (!alive) return
+        setCaptchaOff(Boolean(data.disabled))
+        if (data.disabled) {
+          setChallenge(null)
+          return
+        }
         setChallenge(data)
         collectedRef.current.captchaId = data.captchaId
       })
@@ -39,6 +47,10 @@ export default function CaptchaField({ onChange, error, resetSignal = 0 }) {
 
   // Собираем объект наверх при каждом изменении ответа или challenge
   useEffect(() => {
+    if (captchaOff) {
+      onChange?.({ disabled: true })
+      return
+    }
     if (answer.trim()) {
       collectedRef.current.captchaAnswer = answer.trim()
     } else {
@@ -50,7 +62,9 @@ export default function CaptchaField({ onChange, error, resetSignal = 0 }) {
       onChange?.(null)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [answer, challenge])
+  }, [answer, challenge, captchaOff])
+
+  if (captchaOff) return null
 
   return (
     <label className={`field captcha-field${error ? ' has-error' : ''}`}>

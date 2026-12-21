@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import EmptyArt from '../components/EmptyArt.jsx'
 import Icon from '../components/Icon.jsx'
 import LiveStatus from '../components/LiveStatus.jsx'
 import {
@@ -1665,9 +1666,7 @@ export default function Admin() {
                 </div>
               ) : orders.length === 0 ? (
                 <div className="empty-state standalone admin-empty">
-                  <span className="empty-icon">
-                    <Icon name="shield" size={28} />
-                  </span>
+                  <EmptyArt variant="gift" />
                   <h3>Заказов пока нет</h3>
                   <p>
                     {isBooster
@@ -1682,9 +1681,7 @@ export default function Admin() {
                 </div>
               ) : (
                 <div className="empty-state standalone admin-empty">
-                  <span className="empty-icon">
-                    <Icon name="search" size={28} />
-                  </span>
+                  <EmptyArt variant="search" />
                   <h3>Ничего не найдено</h3>
                   <p>По выбранным фильтрам заказов нет. Попробуйте изменить условия поиска.</p>
                   <div className="empty-actions">

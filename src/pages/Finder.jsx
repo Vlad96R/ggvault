@@ -138,7 +138,7 @@ export default function Finder() {
                   <span>/</span>
                   <span aria-current="page">Подбор игры для тебя</span>
                 </nav>
-                <b>ИИ-подбор игр</b>
+                <h1 className="finder-heading">ИИ-подбор игр</h1>
                 <span>
                   Расскажите, во что любите играть — жанры, настроение или бюджет, ответ
                   можно уточнять в диалоге
@@ -184,8 +184,10 @@ export default function Finder() {
                             <span className="finder-game-cover" aria-hidden="true">
                               {game.image ? (
                                 <img src={game.image} alt="" loading="lazy" />
+                              ) : game.emoji ? (
+                                <span className="finder-game-emoji">{game.emoji}</span>
                               ) : (
-                                <span className="finder-game-emoji">{game.emoji || '🎮'}</span>
+                                <Icon name="gamepad" size={22} className="finder-game-fallback" />
                               )}
                             </span>
                             <span className="finder-game-body">

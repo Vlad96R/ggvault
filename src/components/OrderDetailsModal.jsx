@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import Icon from './Icon.jsx'
 import OrderKeyList from './OrderKeyList.jsx'
+import Stars from './Stars.jsx'
 import { productTypes } from '../data/games.js'
 import { actionLabels, orderStatuses } from '../data/orderStatuses.js'
 import { formatDate, formatPrice, itemName } from '../utils/format.js'
@@ -228,7 +229,7 @@ export default function OrderDetailsModal({ order, onClose }) {
                 <Icon name="star" size={15} />
                 <div>
                   <b>Ваш отзыв</b>
-                  <span className="stars">{'★'.repeat(order.review.rating)}</span>
+                  <Stars value={order.review.rating} size={12} />
                   <p>«{order.review.text}»</p>
                   <small>Оставлен {formatDate(order.review.createdAt)}</small>
                 </div>

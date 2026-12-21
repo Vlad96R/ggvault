@@ -758,7 +758,9 @@ export function StoreProvider({ children }) {
     if (!password || password.length < 8) {
       return { ok: false, field: 'password', message: 'Пароль — минимум 8 символов' }
     }
-    if (!captcha?.captchaId || !captcha?.captchaAnswer) {
+    // В тестовом режиме сервер присылает captcha = { disabled: true } — капча не нужна
+    const captchaReady = captcha && (captcha.disabled || (captcha.captchaId && captcha.captchaAnswer))
+    if (!captchaReady) {
       return { ok: false, field: 'captcha', message: 'Решите капчу' }
     }
 
@@ -792,7 +794,9 @@ export function StoreProvider({ children }) {
     if (!password) {
       return { ok: false, field: 'password', message: 'Введите пароль' }
     }
-    if (!captcha?.captchaId || !captcha?.captchaAnswer) {
+    // В тестовом режиме сервер присылает captcha = { disabled: true } — капча не нужна
+    const captchaReady = captcha && (captcha.disabled || (captcha.captchaId && captcha.captchaAnswer))
+    if (!captchaReady) {
       return { ok: false, field: 'captcha', message: 'Решите капчу' }
     }
 

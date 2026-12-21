@@ -1,5 +1,7 @@
 import { Link } from 'react-router-dom'
 import Icon from './Icon.jsx'
+import LogoMark from './LogoMark.jsx'
+import PayLogos from './PayLogos.jsx'
 
 const catalogLinks = [
   { to: '/game/fortnite', label: 'Fortnite' },
@@ -25,7 +27,7 @@ export default function Footer() {
         <div className="footer-brand">
           <Link to="/" className="logo">
             <span className="logo-mark" aria-hidden="true">
-              G
+              <LogoMark />
             </span>
             <span className="logo-text">
               GG<span>VAULT</span>
@@ -75,11 +77,7 @@ export default function Footer() {
           <a href="mailto:help@ggvault.ru">help@ggvault.ru</a>
           <span className="footer-muted">Ежедневно, 24/7</span>
           <div className="footer-pay">
-            <span>МИР</span>
-            <span>VISA</span>
-            <span>MC</span>
-            <span>СБП</span>
-            <span>USDT</span>
+            <PayLogos />
           </div>
         </div>
       </div>

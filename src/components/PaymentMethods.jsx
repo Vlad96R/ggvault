@@ -89,7 +89,7 @@ export default function PaymentMethods() {
           {paymentMethods.map((method) => (
             <div className="pm-card" key={method.id}>
               <span className="pm-badge" aria-hidden="true">
-                {method.type === 'card' ? '💳' : '₿'}
+                <Icon name={method.type === 'card' ? 'card' : 'btc'} size={20} />
               </span>
               <div className="pm-meta">
                 <b>{method.label}</b>
@@ -124,7 +124,7 @@ export default function PaymentMethods() {
             onClick={() => switchType('card')}
             aria-pressed={type === 'card'}
           >
-            💳 Карта
+            <Icon name="card" size={16} /> Карта
           </button>
           <button
             type="button"
@@ -132,7 +132,7 @@ export default function PaymentMethods() {
             onClick={() => switchType('crypto')}
             aria-pressed={type === 'crypto'}
           >
-            ₿ Криптовалюта
+            <Icon name="btc" size={16} /> Криптовалюта
           </button>
         </div>
 

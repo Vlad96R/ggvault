@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import EmptyArt from '../components/EmptyArt.jsx'
 import GameCard from '../components/GameCard.jsx'
 import Icon from '../components/Icon.jsx'
 import LiveStatus from '../components/LiveStatus.jsx'
@@ -89,9 +90,7 @@ export default function GamePage() {
       <div className="page">
         <div className="container">
           <div className="empty-state standalone">
-            <span className="empty-icon">
-              <Icon name="search" size={28} />
-            </span>
+            <EmptyArt variant="search" />
             <h3>Игра не найдена</h3>
             <p>Возможно, ссылка устарела. Посмотрите полный каталог — там больше 100 популярных игр.</p>
             <Link to="/catalog" className="btn btn-primary">

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import EmptyArt from '../components/EmptyArt.jsx'
 import GameCard from '../components/GameCard.jsx'
 import Icon from '../components/Icon.jsx'
 import { genres, productTypes } from '../data/games.js'
@@ -454,9 +455,7 @@ export default function Catalog() {
                 </div>
               ) : (
                 <div className="empty-state">
-                  <span className="empty-icon">
-                    <Icon name="search" size={28} />
-                  </span>
+                  <EmptyArt variant="search" />
                   <h3>Ничего не нашлось</h3>
                   <p>
                     Попробуйте изменить запрос или выбрать другой тип товара. Если игры нет в

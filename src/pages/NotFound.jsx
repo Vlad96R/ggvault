@@ -1,11 +1,12 @@
 import { Link } from 'react-router-dom'
+import EmptyArt from '../components/EmptyArt.jsx'
 import Icon from '../components/Icon.jsx'
 
 export default function NotFound() {
   return (
     <div className="page not-found">
       <div className="container">
-        <span className="not-found-code">404</span>
+        <EmptyArt variant="door" className="not-found-art" />
         <span className="eyebrow">Страница не найдена</span>
         <h1>Похоже, этот уровень ещё не открыт</h1>
         <p>

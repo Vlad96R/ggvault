@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import EmptyArt from './EmptyArt.jsx'
 import Icon from './Icon.jsx'
 import { useStore } from '../store/context.js'
 import { formatPrice, itemName } from '../utils/format.js'
@@ -63,9 +64,7 @@ export default function CartDrawer() {
 
         {cart.length === 0 ? (
           <div className="drawer-empty">
-            <span className="empty-icon">
-              <Icon name="cart" size={30} />
-            </span>
+            <EmptyArt variant="chest" />
             <h3>Корзина пока пуста</h3>
             <p>Выберите игру и товар — доставка займёт пару минут.</p>
             <Link to="/catalog" className="btn btn-primary" onClick={closeCart}>

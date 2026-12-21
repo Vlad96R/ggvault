@@ -1,11 +1,14 @@
 import { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
+import ConfettiArt from '../components/ConfettiArt.jsx'
+import EmptyArt from '../components/EmptyArt.jsx'
 import Icon from '../components/Icon.jsx'
 import LiveStatus from '../components/LiveStatus.jsx'
 import OrderDetailsModal from '../components/OrderDetailsModal.jsx'
 import OrderKeyList from '../components/OrderKeyList.jsx'
 import PaymentMethods from '../components/PaymentMethods.jsx'
 import SecurityPanel from '../components/SecurityPanel.jsx'
+import Stars from '../components/Stars.jsx'
 import { productTypes } from '../data/games.js'
 import { orderStatuses } from '../data/orderStatuses.js'
 import {
@@ -205,6 +208,7 @@ export default function Orders() {
               <span className="order-success-icon">
                 <Icon name="check" size={22} />
               </span>
+              <ConfettiArt />
               <div>
                 <h2>Заказ {highlightedOrder.id} оформлен!</h2>
                 <p>
@@ -257,9 +261,7 @@ export default function Orders() {
 
           {orders.length === 0 ? (
             <div className="empty-state standalone">
-              <span className="empty-icon">
-                <Icon name="gift" size={28} />
-              </span>
+              <EmptyArt variant="gift" />
               <h3>Заказов пока нет</h3>
               <p>
                 Самое время выбрать игру и пополнить валюту. Первый заказ — со скидкой 10% по
@@ -594,7 +596,7 @@ export default function Orders() {
                         <Icon name="star" size={15} />
                         <div>
                           <b>Ваш отзыв</b>
-                          <span className="stars">{'★'.repeat(order.review.rating)}</span>
+                          <Stars value={order.review.rating} size={12} />
                           <p>«{order.review.text}»</p>
                           <small>Оставлен {formatDate(order.review.createdAt)}</small>
                         </div>

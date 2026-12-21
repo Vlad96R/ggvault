@@ -2,8 +2,11 @@ import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import Accordion from '../components/Accordion.jsx'
 import CountdownBanner from '../components/CountdownBanner.jsx'
+import CtaArt from '../components/CtaArt.jsx'
 import GameCard from '../components/GameCard.jsx'
 import Icon from '../components/Icon.jsx'
+import StepArt from '../components/StepArt.jsx'
+import Stars from '../components/Stars.jsx'
 import { faq, reviews as demoReviews } from '../data/games.js'
 import { useStore } from '../store/context.js'
 import { formatNumber, plural } from '../utils/format.js'
@@ -205,7 +208,9 @@ export default function Home() {
           <div className="hero-visual" aria-hidden="true">
             <div className="hero-panel">
               <div className="hero-panel-head">
-                <span className="hero-panel-avatar">🎯</span>
+                <span className="hero-panel-avatar">
+                  <Icon name="target" size={26} />
+                </span>
                 <div>
                   <b>Fortnite</b>
                   <span>2 800 V-Bucks</span>
@@ -236,7 +241,7 @@ export default function Home() {
             </div>
 
             <div className="float-badge badge-rating">
-              <span className="stars">★★★★★</span>
+              <Stars value={5} size={12} />
               <div>
                 <b>4.9 из 5</b>
                 <span>
@@ -316,7 +321,7 @@ export default function Home() {
               <article className="step-card" key={step.title}>
                 <span className="step-number">0{index + 1}</span>
                 <span className="step-icon">
-                  <Icon name={step.icon} size={24} />
+                  <StepArt variant={step.icon} />
                 </span>
                 <h3>{step.title}</h3>
                 <p>{step.text}</p>
@@ -381,7 +386,7 @@ export default function Home() {
             <div className="reviews-score">
               <b>4.9</b>
               <span>
-                <span className="stars">★★★★★</span>
+                <Stars value={4.9} size={13} />
                 58 000+ заказов
               </span>
             </div>
@@ -413,7 +418,7 @@ export default function Home() {
                     <b>{review.name}</b>
                     <span>{review.game} · {review.date}</span>
                   </div>
-                  <span className="stars">{'★'.repeat(review.rating)}</span>
+                  <Stars value={review.rating} size={12} className="review-stars" />
                 </div>
                 <p>«{review.text}»</p>
                 <span className="review-verified">
@@ -429,6 +434,7 @@ export default function Home() {
         <div className="container">
           <div className="cta-banner">
             <div className="cta-banner-glow" aria-hidden="true" />
+            <CtaArt />
             <div className="cta-banner-copy">
               <span className="eyebrow light">Первый заказ</span>
               <h2>Скидка 10% по промокоду GG10</h2>

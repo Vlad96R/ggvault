@@ -1326,8 +1326,12 @@ def request_ai_reply(connection: AiConnection, messages: list[dict[str, str]]) -
 
 
 @app.get("/api/captcha")
-def get_captcha(db: DBSession = Depends(get_db)) -> dict[str, str]:
+def get_captcha(db: DBSession = Depends(get_db)) -> dict[str, Any]:
     """Вопрос математической капчи для форм входа и регистрации."""
+    if _test_flag("GGVAULT_DISABLE_CAPTCHA"):
+        # Тестовый режим: сообщаем фронту, что капчу проходить не нужно,
+        # чтобы клиентская валидация не блокировала вход и регистрацию.
+        return {"disabled": True}
     return issue_captcha(db)
 
 

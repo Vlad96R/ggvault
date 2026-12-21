@@ -1,14 +1,16 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import EmptyArt from '../components/EmptyArt.jsx'
 import Icon from '../components/Icon.jsx'
+import PayLogos from '../components/PayLogos.jsx'
 import { useStore } from '../store/context.js'
 import { formatPrice, itemName } from '../utils/format.js'
 
 const paymentMethods = [
-  { id: 'card', title: 'Банковская карта', text: 'МИР, Visa, Mastercard', badge: '💳' },
-  { id: 'sbp', title: 'СБП', text: 'Оплата по QR-коду', badge: '⚡' },
-  { id: 'yoomoney', title: 'ЮMoney', text: 'Кошелёк или карта', badge: '🪙' },
-  { id: 'crypto', title: 'Криптовалюта', text: 'USDT, BTC, ETH', badge: '₿' },
+  { id: 'card', title: 'Банковская карта', text: 'МИР, Visa, Mastercard', icon: 'card' },
+  { id: 'sbp', title: 'СБП', text: 'Оплата по QR-коду', icon: 'qr' },
+  { id: 'yoomoney', title: 'ЮMoney', text: 'Кошелёк или карта', icon: 'wallet' },
+  { id: 'crypto', title: 'Криптовалюта', text: 'USDT, BTC, ETH', icon: 'btc' },
 ]
 
 const readProfile = (key) => {
@@ -47,9 +49,7 @@ export default function Checkout() {
       <div className="page">
         <div className="container">
           <div className="empty-state standalone">
-            <span className="empty-icon">
-              <Icon name="cart" size={28} />
-            </span>
+            <EmptyArt variant="chest" />
             <h3>Корзина пуста</h3>
             <p>Добавьте товар, чтобы перейти к оформлению заказа.</p>
             <div className="empty-actions">
@@ -202,7 +202,9 @@ export default function Checkout() {
                     className={`payment-card${form.payment === method.id ? ' active' : ''}`}
                     onClick={() => updateField('payment', method.id)}
                   >
-                    <span className="payment-badge">{method.badge}</span>
+                    <span className="payment-badge">
+                      <Icon name={method.icon} size={20} />
+                    </span>
                     <span className="payment-text">
                       <b>{method.title}</b>
                       <small>{method.text}</small>
@@ -318,11 +320,7 @@ export default function Checkout() {
             </div>
 
             <div className="pay-logos">
-              <span>МИР</span>
-              <span>VISA</span>
-              <span>Mastercard</span>
-              <span>СБП</span>
-              <span>USDT</span>
+              <PayLogos />
             </div>
           </aside>
         </div>

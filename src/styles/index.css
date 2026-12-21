@@ -132,7 +132,6 @@ select {
 .order-id,
 .promo-copy,
 .promo-applied,
-.top-strip-promo,
 .field-error,
 .toast {
   -webkit-user-select: text;
@@ -411,40 +410,6 @@ main {
   backdrop-filter: blur(18px);
   background: rgba(7, 7, 13, 0.82);
   border-bottom: 1px solid var(--border);
-}
-
-.top-strip {
-  background: linear-gradient(90deg, rgba(139, 92, 246, 0.22), rgba(34, 211, 238, 0.16));
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-  font-size: 0.76rem;
-  color: #d9d7ec;
-}
-
-.top-strip-inner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  min-height: 34px;
-}
-
-.top-strip-inner > span {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  white-space: nowrap;
-}
-
-.top-strip-inner b {
-  color: #fff;
-}
-
-.top-strip-promo {
-  color: #c7c5dd;
-}
-
-.top-strip-rating {
-  color: #ffe9a8;
 }
 
 .header-inner {
@@ -2346,19 +2311,6 @@ html[data-theme='light'] .preorder-note {
   padding: 72px 24px;
 }
 
-.empty-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 62px;
-  height: 62px;
-  border-radius: 18px;
-  background: rgba(139, 92, 246, 0.12);
-  border: 1px solid rgba(139, 92, 246, 0.25);
-  color: var(--violet-soft);
-  margin-bottom: 4px;
-}
-
 .empty-state h3 {
   font-size: 1.3rem;
 }
@@ -3592,17 +3544,6 @@ html[data-theme='light'] .preorder-note {
   gap: 7px;
 }
 
-.pay-logos span {
-  padding: 6px 10px;
-  border-radius: 6px;
-  border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.03);
-  font-size: 0.65rem;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  color: var(--muted);
-}
-
 /* ============ Orders ============ */
 .orders-section {
   padding-top: 40px;
@@ -4727,18 +4668,6 @@ html[data-theme='light'] .totp-url {
   display: flex;
   flex-direction: column;
   align-items: center;
-}
-
-.not-found-code {
-  font-size: clamp(5rem, 16vw, 10rem);
-  font-weight: 900;
-  line-height: 0.9;
-  letter-spacing: -0.06em;
-  background: linear-gradient(120deg, #a78bfa, #6d28d9 55%, #22d3ee);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  opacity: 0.85;
 }
 
 .not-found h1 {
@@ -5966,16 +5895,6 @@ html[data-theme='light'] .finder-log::-webkit-scrollbar-thumb {
   margin-top: 10px;
 }
 
-.footer-pay span {
-  padding: 4px 8px;
-  border-radius: 5px;
-  border: 1px solid var(--border);
-  font-size: 0.6rem;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  color: var(--muted);
-}
-
 .footer-bottom {
   display: flex;
   align-items: flex-start;
@@ -6311,15 +6230,6 @@ html[data-theme='light'] .finder-log::-webkit-scrollbar-thumb {
 
   .support-chat-cta .btn {
     width: 100%;
-  }
-
-  .top-strip-inner {
-    justify-content: center;
-  }
-
-  .top-strip-promo,
-  .top-strip-rating {
-    display: none !important;
   }
 
   .section {
@@ -8502,11 +8412,6 @@ html[data-theme='light'] .mobile-menu {
   background: rgba(244, 243, 251, 0.98);
 }
 
-html[data-theme='light'] .top-strip {
-  border-bottom-color: rgba(29, 25, 48, 0.08);
-  color: #3d3663;
-}
-
 html[data-theme='light'] .mobile-theme-toggle {
   align-self: flex-start;
   margin-bottom: 6px;
@@ -8686,14 +8591,6 @@ html[data-theme='light'] .text-gradient {
   background: linear-gradient(100deg, #7c3aed 0%, #6d28d9 45%, #0e7490 100%);
   -webkit-background-clip: text;
   background-clip: text;
-}
-
-html[data-theme='light'] .top-strip-promo {
-  color: #3d3663;
-}
-
-html[data-theme='light'] .top-strip-rating {
-  color: #8a6a12;
 }
 
 /* Каталог в центре заказов: формы добавления товара и новой игры */
@@ -10048,4 +9945,185 @@ html[data-theme='light'] .reviews-sort-btn.active {
 @media (max-width: 760px) {
   .loyalty-panel { flex-direction: column; align-items: flex-start; }
   .loyalty-balance { text-align: left; }
+}
+/* ============ SVG-графика: логотип, плашки оплат, звёзды, иллюстрации ============ */
+
+/* Знак-сейф внутри плитки логотипа (размер плитки задаёт .logo-mark) */
+.logo-mark svg {
+  display: block;
+  width: 65%;
+  height: 65%;
+}
+
+/* Плашки платёжных систем (Checkout и подвал) */
+.pay-logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.03);
+  color: #b9c0e8;
+}
+
+.pay-logo svg {
+  display: block;
+  height: 15px;
+  width: auto;
+}
+
+.pay-logo svg[viewBox='0 0 20 20'] {
+  height: 17px;
+}
+
+.pay-logos .pay-logo,
+.footer-pay .pay-logo {
+  padding: 5px 9px;
+}
+
+/* Звёзды рейтинга: контур + обрезаемый слой заливки для дробных оценок */
+.stars-svg {
+  position: relative;
+  display: inline-flex;
+  line-height: 0;
+  font-size: 0;
+  letter-spacing: 0;
+}
+
+.stars-row {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  gap: 2px;
+}
+
+.stars-row svg {
+  width: var(--star-size, 13px);
+  height: var(--star-size, 13px);
+  fill: none;
+  stroke: var(--amber);
+  stroke-width: 1.7;
+  opacity: 0.4;
+}
+
+.stars-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  overflow: hidden;
+  display: inline-flex;
+}
+
+.stars-overlay .stars-row svg {
+  fill: var(--amber);
+  opacity: 1;
+}
+
+/* Иллюстрации пустых состояний (EmptyArt) */
+.empty-art-svg {
+  width: min(210px, 70%);
+  height: auto;
+  margin-bottom: 8px;
+}
+
+.drawer-empty .empty-art-svg {
+  width: min(180px, 80%);
+}
+
+.not-found-art {
+  width: min(240px, 78%);
+  margin-bottom: 18px;
+}
+
+.not-found {
+  padding: 70px 0 90px;
+}
+
+/* Мини-иллюстрации в плитках шагов */
+.step-art {
+  display: block;
+  width: 36px;
+  height: 36px;
+}
+
+/* Декор CTA-баннера: подарок и монеты справа */
+.cta-art {
+  position: absolute;
+  right: 36px;
+  bottom: -12px;
+  width: 185px;
+  height: auto;
+  pointer-events: none;
+}
+
+/* Конфетти на плашке успешного заказа */
+.order-success {
+  position: relative;
+}
+
+.confetti-art {
+  position: absolute;
+  right: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 92px;
+  height: auto;
+  pointer-events: none;
+}
+
+/* Иконки вместо эмодзи */
+.hero-panel-avatar .icon {
+  color: #fff;
+}
+
+.payment-badge .icon {
+  color: var(--violet-soft);
+}
+
+.pm-badge .icon {
+  color: #c4b5fd;
+}
+
+.pm-type-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+
+.finder-game-cover {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.finder-game-fallback {
+  color: rgba(255, 255, 255, 0.9);
+}
+
+@media (max-width: 900px) {
+  .cta-art {
+    display: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .confetti-art {
+    display: none;
+  }
+}
+
+/* Светлая тема: плашки оплат и цвет вордмарков */
+html[data-theme='light'] .pay-logo {
+  background: rgba(109, 40, 217, 0.05);
+  border-color: rgba(109, 40, 217, 0.18);
+  color: #3d3a8f;
+}
+
+/* Заголовок страницы ИИ-подбора: стили бывшего <b>, теперь это h1 */
+.finder-title .finder-heading {
+  margin: 0;
+  font-size: 1.05rem;
+  letter-spacing: -0.02em;
 }
