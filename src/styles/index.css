@@ -25,6 +25,10 @@
   --shadow-lg: 0 30px 80px rgba(0, 0, 0, 0.5);
   --shadow-glow: 0 12px 40px rgba(139, 92, 246, 0.28);
   --font: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  /* Курсоры под тему сайта: стрелка в фирменном градиенте и корона кота-короля
+     для кликабельных элементов (SVG в data-URI, тёмная обводка видна на обеих темах) */
+  --cursor-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26' viewBox='0 0 26 26'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23a78bfa'/%3E%3Cstop offset='1' stop-color='%2322d3ee'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M3 1.5 17.5 13.5 10.8 14.6 14.4 22.2 11.3 23.6 7.8 16 3 20Z' fill='url(%23g)' stroke='%2307070d' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/svg%3E") 3 2, default;
+  --cursor-pointer: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M3.2 16.8 4.4 7.6 9.2 11.6 12 5 14.8 11.6 19.6 7.6 20.8 16.8Z' fill='%23fbbf24' stroke='%2307070d' stroke-width='1.6' stroke-linejoin='round'/%3E%3Crect x='3.2' y='17.6' width='17.6' height='2.6' rx='1.3' fill='%23f59e0b' stroke='%2307070d' stroke-width='1.2'/%3E%3C/svg%3E") 12 20, pointer;
 }
 
 * {
@@ -97,6 +101,31 @@ a {
   text-decoration: none;
 }
 
+/* Курсоры под тему сайта: стрелка — по всему сайту, корона — на кликабельном.
+   Поля ввода оставляют системный текстовый курсор, служебные состояния
+   (not-allowed, grab, progress) переопределяют её ниже по коду. */
+html {
+  cursor: var(--cursor-arrow);
+}
+
+a,
+button,
+select,
+summary,
+label,
+[role='button'],
+[role='tab'],
+[role='radio'],
+[role='option'],
+[role='checkbox'] {
+  cursor: var(--cursor-pointer);
+}
+
+input,
+textarea {
+  cursor: text;
+}
+
 img,
 svg {
   display: block;
@@ -111,7 +140,7 @@ select {
 }
 
 button {
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
   background: none;
   border: 0;
   padding: 0;
@@ -1448,7 +1477,7 @@ html[data-theme='light'] .preorder-note {
   border: 1px solid var(--violet);
   background: var(--violet);
   color: #fff;
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
   transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease;
 }
 
@@ -2030,7 +2059,7 @@ html[data-theme='light'] .preorder-note {
   font-size: 0.86rem;
   font-weight: 600;
   color: var(--muted-strong);
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
 }
 
 .sort-select select option {
@@ -3315,7 +3344,7 @@ html[data-theme='light'] .preorder-note {
   font-size: 0.77rem;
   color: var(--muted);
   line-height: 1.55;
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
 }
 
 .check-field input {
@@ -3860,7 +3889,7 @@ html[data-theme='light'] .preorder-note {
   border-radius: 11px;
   border: 1px solid var(--border-strong);
   background: rgba(255, 255, 255, 0.03);
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
   transition: border-color 0.18s ease, background 0.18s ease;
 }
 
@@ -4017,7 +4046,7 @@ html[data-theme='light'] .preorder-note {
   border: 1px solid var(--border-strong);
   background: rgba(255, 255, 255, 0.03);
   color: var(--muted);
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
   transition: border-color 0.18s ease, background 0.18s ease, color 0.18s ease;
 }
 
@@ -4258,7 +4287,7 @@ html[data-theme='light'] .preorder-note {
   outline: none;
   font-size: 0.9rem;
   appearance: none;
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
 }
 
 .select-wrap select:focus {
@@ -5134,7 +5163,7 @@ html[data-theme='light'] .totp-url {
 }
 
 .chat-head .icon-btn {
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
 }
 
 /* Кнопка возврата окна на исходное место — видна только после перетаскивания */
@@ -6974,7 +7003,7 @@ html[data-theme='light'] .finder-log::-webkit-scrollbar-thumb {
   font-size: 0.82rem;
   color: var(--text);
   outline: none;
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
   transition: border-color 0.18s ease;
 }
 
@@ -7490,7 +7519,7 @@ html[data-theme='light'] .boost-tag {
   border-radius: 10px;
   border: 1px solid var(--border-strong);
   background: rgba(255, 255, 255, 0.03);
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
   transition: border-color 0.18s ease, background 0.18s ease;
 }
 
@@ -7633,7 +7662,7 @@ html[data-theme='light'] .boost-tag {
   color: var(--text);
   font-size: 0.76rem;
   font-weight: 650;
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
   transition: border-color 0.18s ease, background 0.18s ease;
 }
 
@@ -7697,7 +7726,7 @@ a.admin-shot:hover img {
   border-radius: 50%;
   background: rgba(10, 10, 18, 0.78);
   color: var(--text);
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
   transition: background 0.18s ease;
 }
 
@@ -7850,7 +7879,7 @@ html[data-theme='light'] .order-key {
   font: inherit;
   color: inherit;
   text-align: left;
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
 }
 
 .order-head-btn:hover .order-id {
@@ -8845,6 +8874,87 @@ html[data-theme='light'] .admin-entity-search {
   width: min(760px, 100%);
 }
 
+/* Секция DLC в редакторе игры: список дополнений и форма добавления */
+.admin-dlc-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.admin-dlc-section > span {
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.admin-dlc-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 240px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.admin-dlc-item {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.admin-dlc-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 160px;
+}
+
+.admin-dlc-info b {
+  font-size: 0.82rem;
+}
+
+.admin-dlc-info small {
+  font-size: 0.68rem;
+  color: var(--muted);
+}
+
+.admin-dlc-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.admin-dlc-add {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr auto;
+  gap: 8px;
+  align-items: end;
+}
+
+.admin-dlc-add .btn {
+  height: 38px;
+  white-space: nowrap;
+}
+
+html[data-theme='light'] .admin-dlc-item {
+  background: rgba(29, 25, 48, 0.03);
+}
+
+@media (max-width: 720px) {
+  .admin-dlc-add {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
 .admin-edit-modal .order-modal-body {
   gap: 14px;
 }
@@ -8976,7 +9086,7 @@ html[data-theme='light'] .admin-table-date-filter input {
   font: inherit;
   font-weight: 700;
   color: var(--muted-strong);
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
 }
 
 .admin-table-sort:hover,
@@ -9039,7 +9149,7 @@ html[data-theme='light'] .admin-table-date-filter input {
   padding: 5px 6px;
   border-radius: 7px;
   font-size: 0.76rem;
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
 }
 
 .admin-table-column-option:hover {
@@ -9078,7 +9188,7 @@ html[data-theme='light'] .admin-table-filters input {
 }
 
 .admin-table-row {
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
 }
 
 .admin-table-row:focus-visible {
@@ -9434,7 +9544,7 @@ html[data-theme='light'] .admin-ai-prompt textarea {
   border: 1px solid var(--border-strong);
   border-radius: 10px;
   background: rgba(8, 8, 14, 0.7);
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
 }
 
 html[data-theme='light'] .admin-catalog-form {
@@ -10083,7 +10193,7 @@ html[data-theme='light'] .step-chip.is-waiting {
 }
 
 .chat-alerts-head .icon-btn {
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
 }
 
 .chat-alerts-icon {
@@ -10251,7 +10361,7 @@ html[data-theme='light'] .step-chip.is-waiting {
   font: inherit;
   font-size: 0.68rem;
   font-weight: 600;
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
   text-decoration: underline;
 }
 
@@ -10381,7 +10491,7 @@ html[data-theme='light'] .chat-alerts-link {
   font-size: 0.76rem;
   font-weight: 600;
   color: var(--muted-strong);
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
   transition: color 0.18s ease, background 0.18s ease, border-color 0.18s ease;
 }
 
