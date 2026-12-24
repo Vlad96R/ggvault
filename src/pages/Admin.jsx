@@ -64,6 +64,9 @@ const emptyGameForm = {
   firstPrice: '',
 }
 
+// Черновик формы добавления DLC в редакторе игры
+const emptyGameEditDlc = { label: '', price: '', oldPrice: '' }
+
 const emptyPromoForm = {
   code: '',
   discount: '',
@@ -174,6 +177,11 @@ export default function Admin() {
   const [gameEditErrors, setGameEditErrors] = useState({})
   const [gameDeleteArm, setGameDeleteArm] = useState(null)
   const [gameListBusy, setGameListBusy] = useState(false)
+  // Добавление DLC прямо в редакторе игры: черновик формы, ошибки и подтверждение удаления
+  const [gameEditDlcDraft, setGameEditDlcDraft] = useState(emptyGameEditDlc)
+  const [gameEditDlcErrors, setGameEditDlcErrors] = useState({})
+  const [gameEditDlcBusy, setGameEditDlcBusy] = useState(false)
+  const [gameEditDlcDeleteArm, setGameEditDlcDeleteArm] = useState(null)
   // Редактирование и удаление существующих товаров (только админ)
   const [productListQuery, setProductListQuery] = useState('')
   const [productEdit, setProductEdit] = useState(null)
@@ -777,8 +785,79 @@ export default function Admin() {
     setGameEdit({ id: game.id, form: gameToEditForm(game) })
     setGameEditErrors({})
     setGameEditGenreDraft('')
+    setGameEditDlcDraft(emptyGameEditDlc)
+    setGameEditDlcErrors({})
+    setGameEditDlcDeleteArm(null)
     setGameDeleteArm(null)
   }
+
+  // Закрытие редактора игры вместе с черновиком DLC-формы
+  const closeGameEdit = () => {
+    setGameEdit(null)
+    setGameEditDlcDraft(emptyGameEditDlc)
+    setGameEditDlcErrors({})
+    setGameEditDlcDeleteArm(null)
+  }
+
+  const updateGameEditDlcField = (field, value) => {
+    setGameEditDlcDraft((prev) => ({ ...prev, [field]: value }))
+    setGameEditDlcErrors((prev) => ({ ...prev, [field]: undefined }))
+  }
+
+  const addGameEditDlc = async () => {
+    if (!gameEdit) return
+    const form = {
+      ...gameEditDlcDraft,
+      oldPrice: gameEditDlcDraft.oldPrice.trim(),
+    }
+    const next = {}
+    if (!form.label.trim()) next.label = 'Укажите название дополнения'
+    if (!validatePrice(form.price)) next.price = 'Цена — целое число больше нуля'
+    if (form.oldPrice && !validatePrice(form.oldPrice)) {
+      next.oldPrice = 'Старая цена — целое число больше нуля'
+    }
+    if (Object.values(next).some(Boolean)) {
+      setGameEditDlcErrors(next)
+      return
+    }
+    setGameEditDlcBusy(true)
+    try {
+      const product = await createProduct(gameEdit.id, {
+        type: 'dlc',
+        label: form.label.trim(),
+        price: Number(form.price),
+        ...(form.oldPrice ? { oldPrice: Number(form.oldPrice) } : {}),
+      })
+      pushToast(`Дополнение «${product.label}» добавлено`)
+      setGameEditDlcDraft(emptyGameEditDlc)
+      setGameEditDlcErrors({})
+    } catch (error) {
+      pushToast(error.message, 'error')
+    } finally {
+      setGameEditDlcBusy(false)
+    }
+  }
+
+  const removeGameEditDlc = async (product) => {
+    if (!gameEdit) return
+    setGameEditDlcBusy(true)
+    try {
+      await deleteProduct(gameEdit.id, product.id)
+      pushToast(`Дополнение «${product.label}» удалено`)
+      setGameEditDlcDeleteArm(null)
+    } catch (error) {
+      pushToast(error.message, 'error')
+    } finally {
+      setGameEditDlcBusy(false)
+    }
+  }
+
+  // Секция DLC в редакторе игры: список дополнений редактируемой игры
+  const gameEditDlcList = (() => {
+    if (!gameEdit) return []
+    const game = games.find((item) => item.id === gameEdit.id)
+    return (game?.products ?? []).filter((product) => product.type === 'dlc')
+  })()
 
   const updateGameEditField = (field, value) => {
     setGameEdit((prev) => (prev ? { ...prev, form: { ...prev.form, [field]: value } } : prev))
@@ -4056,7 +4135,7 @@ export default function Admin() {
           <button
             type="button"
             className="drawer-overlay"
-            onClick={() => setGameEdit(null)}
+            onClick={closeGameEdit}
             aria-label="Закрыть редактирование игры"
           />
           <form className="order-modal admin-edit-modal" onSubmit={saveGameEdit} noValidate>
@@ -4068,7 +4147,7 @@ export default function Admin() {
               <button
                 type="button"
                 className="icon-btn small"
-                onClick={() => setGameEdit(null)}
+                onClick={closeGameEdit}
                 aria-label="Закрыть"
               >
                 <Icon name="close" size={16} />
@@ -4227,6 +4306,129 @@ export default function Admin() {
                   />
                 </label>
               </div>
+
+              <div className="field promo-label-wide admin-dlc-section">
+                <span>Дополнения (DLC)</span>
+                {gameEditDlcList.length > 0 ? (
+                  <ul className="admin-dlc-list">
+                    {gameEditDlcList.map((product) => (
+                      <li key={product.id} className="admin-dlc-item">
+                        <div className="admin-dlc-info">
+                          <b>{product.label}</b>
+                          <small>
+                            {formatPrice(product.price)}
+                            {product.oldPrice ? ` · было ${formatPrice(product.oldPrice)}` : ''}
+                          </small>
+                        </div>
+                        {gameEditDlcDeleteArm === product.id ? (
+                          <span className="admin-dlc-actions">
+                            <button
+                              type="button"
+                              className="btn btn-danger btn-sm"
+                              onClick={() => removeGameEditDlc(product)}
+                              disabled={gameEditDlcBusy}
+                            >
+                              <Icon name="trash" size={14} /> Удалить
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-ghost btn-sm"
+                              onClick={() => setGameEditDlcDeleteArm(null)}
+                              disabled={gameEditDlcBusy}
+                            >
+                              Отмена
+                            </button>
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            onClick={() => setGameEditDlcDeleteArm(product.id)}
+                            disabled={gameEditDlcBusy}
+                            aria-label={`Удалить дополнение ${product.label}`}
+                          >
+                            <Icon name="trash" size={14} />
+                          </button>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <small>Дополнений пока нет — добавьте первое ниже</small>
+                )}
+                <div className="admin-dlc-add">
+                  <label className={`field${gameEditDlcErrors.label ? ' has-error' : ''}`}>
+                    <span>Название *</span>
+                    <input
+                      value={gameEditDlcDraft.label}
+                      onChange={(event) => updateGameEditDlcField('label', event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter') {
+                          event.preventDefault()
+                          addGameEditDlc()
+                        }
+                      }}
+                      placeholder="Shadow of the Erdtree"
+                    />
+                    {gameEditDlcErrors.label ? (
+                      <small className="field-error">{gameEditDlcErrors.label}</small>
+                    ) : null}
+                  </label>
+                  <label className={`field${gameEditDlcErrors.price ? ' has-error' : ''}`}>
+                    <span>Цена, ₽ *</span>
+                    <input
+                      type="number"
+                      min="1"
+                      value={gameEditDlcDraft.price}
+                      onChange={(event) => updateGameEditDlcField('price', event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter') {
+                          event.preventDefault()
+                          addGameEditDlc()
+                        }
+                      }}
+                      placeholder="1799"
+                    />
+                    {gameEditDlcErrors.price ? (
+                      <small className="field-error">{gameEditDlcErrors.price}</small>
+                    ) : null}
+                  </label>
+                  <label className={`field${gameEditDlcErrors.oldPrice ? ' has-error' : ''}`}>
+                    <span>Старая цена, ₽</span>
+                    <input
+                      type="number"
+                      min="1"
+                      value={gameEditDlcDraft.oldPrice}
+                      onChange={(event) => updateGameEditDlcField('oldPrice', event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter') {
+                          event.preventDefault()
+                          addGameEditDlc()
+                        }
+                      }}
+                      placeholder="2199"
+                    />
+                    {gameEditDlcErrors.oldPrice ? (
+                      <small className="field-error">{gameEditDlcErrors.oldPrice}</small>
+                    ) : (
+                      <small>Для зачёркнутой цены — необязательно</small>
+                    )}
+                  </label>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={addGameEditDlc}
+                    disabled={gameEditDlcBusy}
+                  >
+                    <Icon name="plus" size={14} />{' '}
+                    {gameEditDlcBusy ? 'Добавляем…' : 'Добавить DLC'}
+                  </button>
+                </div>
+                {!Object.values(gameEditDlcErrors).some(Boolean) && (
+                  <small>Появится в категории «Дополнения (DLC)» на странице игры и в каталоге</small>
+                )}
+              </div>
+
               <div className="admin-ai-prompt-actions">
                 <button type="submit" className="btn btn-primary" disabled={gameListBusy}>
                   <Icon name="check" size={14} />{' '}
@@ -4235,7 +4437,7 @@ export default function Admin() {
                 <button
                   type="button"
                   className="btn btn-ghost"
-                  onClick={() => setGameEdit(null)}
+                  onClick={closeGameEdit}
                   disabled={gameListBusy}
                 >
                   Отмена
@@ -4382,7 +4584,9 @@ export default function Admin() {
                                 ? 'Набор «Кибер-самурай»'
                                 : productForm.type === 'key'
                                   ? 'Ключ активации Steam'
-                                  : 'Прокачка до 30 уровня'
+                                  : productForm.type === 'dlc'
+                                    ? 'Дополнение «Shadow of the Erdtree»'
+                                    : 'Прокачка до 30 уровня'
                           }
                         />
                         {productErrors.label ? (
