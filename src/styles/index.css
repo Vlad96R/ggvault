@@ -4409,6 +4409,22 @@ html[data-theme='light'] .preorder-note {
   justify-self: start;
 }
 
+/* Заголовок входа/регистрации над панелью формы */
+.auth-head {
+  margin-bottom: 4px;
+}
+
+.auth-head h1 {
+  margin: 6px 0 10px;
+  font-size: 2rem;
+}
+
+.auth-head p {
+  max-width: 60ch;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
 .auth-panel {
   padding: 30px;
 }

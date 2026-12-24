@@ -108,6 +108,14 @@ export default function Register() {
           <Link to="/" className="btn btn-ghost auth-back">
             ← Вернуться на главную
           </Link>
+          <div className="auth-head">
+            <span className="eyebrow">Личный кабинет</span>
+            <h1>Регистрация</h1>
+            <p>
+              Создайте аккаунт, чтобы получать чеки на почту и хранить историю заказов. Почта
+              обязательна, пароль от игрового аккаунта не нужен.
+            </p>
+          </div>
           {awaitingCode ? (
             <form className="panel auth-panel" onSubmit={handleVerify} noValidate>
               <div className="auth-form">

@@ -93,6 +93,14 @@ export default function Login() {
           <Link to="/" className="btn btn-ghost auth-back">
             ← Вернуться на главную
           </Link>
+          <div className="auth-head">
+            <span className="eyebrow">Личный кабинет</span>
+            <h1>Вход в аккаунт</h1>
+            <p>
+              Войдите, чтобы видеть историю заказов и получать чеки на почту. Достаточно e-mail и
+              пароля, которые вы указали при регистрации.
+            </p>
+          </div>
           {challenge ? (
             <form className="panel auth-panel" onSubmit={handle2FA} noValidate>
               <div className="auth-form">

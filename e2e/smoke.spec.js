@@ -23,7 +23,12 @@ for (const path of PUBLIC_PAGES) {
     const response = await page.goto(path)
     expect(response.status()).toBeLessThan(400)
     await expect(page.locator('h1')).toBeVisible()
-    await expect(page.locator('footer')).toBeVisible()
+    // Вход и регистрация — фокусированные страницы: шапка и футер там скрыты намеренно
+    if (path === '/login' || path === '/register') {
+      await expect(page.locator('form.auth-panel')).toBeVisible()
+    } else {
+      await expect(page.locator('footer')).toBeVisible()
+    }
     expect(errors).toEqual([])
   })
 }
