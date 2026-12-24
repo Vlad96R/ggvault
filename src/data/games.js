@@ -36,6 +36,13 @@ export const productTypes = [
     icon: 'key',
     hint: 'Лицензионные ключи для Steam, Epic и консолей',
   },
+  {
+    id: 'dlc',
+    label: 'Дополнения (DLC)',
+    short: 'DLC',
+    icon: 'puzzle',
+    hint: 'Аддоны и дополнения к играм',
+  },
 ]
 
 // Жанры для фильтра каталога. У игры может быть несколько жанров (genres).

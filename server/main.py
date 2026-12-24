@@ -405,7 +405,7 @@ PROMO_TOTAL_MAX = PRICE_MAX
 
 
 class ProductInput(BaseModel):
-    type: str = Field(pattern="^(currency|subscription|skin|boost|key)$")
+    type: str = Field(pattern="^(currency|subscription|skin|boost|key|dlc)$")
     amount: int | None = Field(default=None, ge=1, le=AMOUNT_MAX)
     label: str | None = Field(default=None, max_length=120)
     price: int = Field(ge=1, le=PRICE_MAX)
@@ -420,7 +420,7 @@ class ProductInput(BaseModel):
         if self.type == "currency" and self.amount is None:
             raise ValueError("Для валюты укажите количество")
         if self.type != "currency" and not (self.label or "").strip():
-            raise ValueError("Для подписки, скина или прокачки укажите название")
+            raise ValueError("Для подписки, скина, прокачки, ключа или DLC укажите название")
         if self.oldPrice is not None and self.oldPrice <= self.price:
             raise ValueError("Старая цена должна быть выше новой")
         return self
@@ -1189,6 +1189,7 @@ PRODUCT_TYPE_LABELS = {
     "skin": "скины",
     "boost": "прокачка",
     "key": "ключи",
+    "dlc": "дополнения (DLC)",
 }
 
 AI_RECOMMEND_PROMPT = """Ты — помощник интернет-магазина GGVAULT: подбираешь клиенту игры из его каталога.
@@ -3246,14 +3247,16 @@ def seed_catalog(db: DBSession) -> None:
     """Переносит каталог из shared/catalog.json в БД.
 
     При первом запуске создаёт все игры, при следующих — добавляет новые
-    игры и подставляет обложки, если у существующей записи картинки ещё нет.
-    Правки админа и заказы не затрагиваются.
+    игры, подставляет обложки, если у существующей записи картинки ещё нет,
+    и дополняет состав существующих игр товарами из сида (например DLC),
+    не трогая уже существующие цены. Правки админа и заказы не затрагиваются.
     """
     with CATALOG_PATH.open(encoding="utf-8") as catalog_file:
         data = json.load(catalog_file)
     games = data.get("games", [])
     existing = {game.id: game for game in db.scalars(select(Game)).all()}
     added = 0
+    products_added = 0
     images_updated = 0
     genres_updated = 0
     years_updated = 0
@@ -3276,6 +3279,28 @@ def seed_catalog(db: DBSession) -> None:
             if game.release_year is None and game_data.get("releaseYear"):
                 game.release_year = int(game_data["releaseYear"])
                 years_updated += 1
+            # Дополняем состав существующей игры товарами из сида (например DLC):
+            # новые товары добавляем, существующие — не перезаписываем
+            known_product_ids = {product.id for product in game.products}
+            for product_data in game_data.get("products", []):
+                if product_data["id"] in known_product_ids:
+                    continue
+                game.products.append(
+                    Product(
+                        id=product_data["id"],
+                        game_id=game.id,
+                        type=product_data.get("type", "currency"),
+                        amount=product_data.get("amount"),
+                        label=product_data.get("label"),
+                        price=product_data.get("price", 0),
+                        old_price=product_data.get("oldPrice"),
+                        bonus=product_data.get("bonus"),
+                        popular=bool(product_data.get("popular")),
+                        position=len(known_product_ids),
+                    )
+                )
+                known_product_ids.add(product_data["id"])
+                products_added += 1
             continue
         category = game_data.get("category", "")
         genres = game_data.get("genres") or ([category] if category else [])
@@ -3317,12 +3342,14 @@ def seed_catalog(db: DBSession) -> None:
         db.add(game)
         existing[game_data["id"]] = game
         added += 1
-    if added or images_updated or genres_updated or years_updated:
+    if added or products_added or images_updated or genres_updated or years_updated:
         db.commit()
         product_count = db.scalar(select(func.count()).select_from(Product))
         changes = []
         if added:
             changes.append(f"добавлено {added} игр")
+        if products_added:
+            changes.append(f"товаров {products_added}")
         if images_updated:
             changes.append(f"обложек {images_updated}")
         if genres_updated:

@@ -1003,6 +1003,14 @@
           "price": 3999,
           "oldPrice": 4800,
           "popular": true
+        },
+        {
+          "id": "elden-ring-dlc-sote",
+          "type": "dlc",
+          "label": "Shadow of the Erdtree",
+          "price": 1799,
+          "oldPrice": 2199,
+          "popular": true
         }
       ],
       "genres": [
@@ -1079,6 +1087,14 @@
           "price": 2499,
           "oldPrice": 3000,
           "popular": false
+        },
+        {
+          "id": "cyberpunk-2077-dlc-phantom-liberty",
+          "type": "dlc",
+          "label": "Phantom Liberty",
+          "price": 1799,
+          "oldPrice": 2199,
+          "popular": true
         }
       ],
       "genres": [
@@ -1117,6 +1133,21 @@
           "price": 1499,
           "oldPrice": 1800,
           "popular": false
+        },
+        {
+          "id": "the-witcher-3-dlc-hearts-of-stone",
+          "type": "dlc",
+          "label": "Hearts of Stone",
+          "price": 799,
+          "oldPrice": 999
+        },
+        {
+          "id": "the-witcher-3-dlc-blood-and-wine",
+          "type": "dlc",
+          "label": "Blood and Wine",
+          "price": 999,
+          "oldPrice": 1299,
+          "popular": true
         }
       ],
       "genres": [
@@ -1193,6 +1224,13 @@
           "price": 1999,
           "oldPrice": 2400,
           "popular": true
+        },
+        {
+          "id": "grand-theft-auto-v-dlc-criminal-enterprise",
+          "type": "dlc",
+          "label": "Criminal Enterprise Starter Pack",
+          "price": 749,
+          "oldPrice": 999
         }
       ],
       "genres": [
@@ -1231,6 +1269,13 @@
           "price": 2999,
           "oldPrice": 3600,
           "popular": false
+        },
+        {
+          "id": "hogwarts-legacy-dlc-dark-arts",
+          "type": "dlc",
+          "label": "Dark Arts Pack",
+          "price": 799,
+          "oldPrice": 999
         }
       ],
       "genres": [
@@ -1269,6 +1314,13 @@
           "price": 3499,
           "oldPrice": 4200,
           "popular": false
+        },
+        {
+          "id": "starfield-dlc-shattered-space",
+          "type": "dlc",
+          "label": "Shattered Space",
+          "price": 1799,
+          "oldPrice": 2199
         }
       ],
       "genres": [
@@ -1308,6 +1360,49 @@
           "price": 1299,
           "oldPrice": 1560,
           "popular": false
+        },
+        {
+          "id": "fallout-4-dlc-automatron",
+          "type": "dlc",
+          "label": "Automatron",
+          "price": 599,
+          "oldPrice": 749
+        },
+        {
+          "id": "fallout-4-dlc-wasteland-workshop",
+          "type": "dlc",
+          "label": "Wasteland Workshop",
+          "price": 399,
+          "oldPrice": 499
+        },
+        {
+          "id": "fallout-4-dlc-far-harbor",
+          "type": "dlc",
+          "label": "Far Harbor",
+          "price": 799,
+          "oldPrice": 999,
+          "popular": true
+        },
+        {
+          "id": "fallout-4-dlc-contraptions-workshop",
+          "type": "dlc",
+          "label": "Contraptions Workshop",
+          "price": 399,
+          "oldPrice": 499
+        },
+        {
+          "id": "fallout-4-dlc-vault-tec-workshop",
+          "type": "dlc",
+          "label": "Vault-Tec Workshop",
+          "price": 399,
+          "oldPrice": 499
+        },
+        {
+          "id": "fallout-4-dlc-nuka-world",
+          "type": "dlc",
+          "label": "Nuka-World",
+          "price": 799,
+          "oldPrice": 999
         }
       ],
       "genres": [
@@ -1346,6 +1441,27 @@
           "price": 1599,
           "oldPrice": 1920,
           "popular": false
+        },
+        {
+          "id": "skyrim-dlc-dawnguard",
+          "type": "dlc",
+          "label": "Dawnguard",
+          "price": 399,
+          "oldPrice": 499
+        },
+        {
+          "id": "skyrim-dlc-hearthfire",
+          "type": "dlc",
+          "label": "Hearthfire",
+          "price": 299,
+          "oldPrice": 399
+        },
+        {
+          "id": "skyrim-dlc-dragonborn",
+          "type": "dlc",
+          "label": "Dragonborn",
+          "price": 399,
+          "oldPrice": 499
         }
       ],
       "genres": [
@@ -1383,6 +1499,21 @@
           "label": "Ключ активации",
           "price": 2499,
           "oldPrice": 3000,
+          "popular": true
+        },
+        {
+          "id": "dark-souls-3-dlc-ashes-of-ariandel",
+          "type": "dlc",
+          "label": "Ashes of Ariandel",
+          "price": 999,
+          "oldPrice": 1199
+        },
+        {
+          "id": "dark-souls-3-dlc-the-ringed-city",
+          "type": "dlc",
+          "label": "The Ringed City",
+          "price": 1199,
+          "oldPrice": 1499,
           "popular": true
         }
       ],
@@ -1497,6 +1628,13 @@
           "price": 2499,
           "oldPrice": 3000,
           "popular": false
+        },
+        {
+          "id": "lies-of-p-dlc-overture",
+          "type": "dlc",
+          "label": "Overture",
+          "price": 1499,
+          "oldPrice": 1799
         }
       ],
       "genres": [
@@ -1534,6 +1672,13 @@
           "price": 2999,
           "oldPrice": 3600,
           "popular": false
+        },
+        {
+          "id": "persona-5-royal-dlc-costume-pack",
+          "type": "dlc",
+          "label": "Набор DLC: костюмы и персоны",
+          "price": 599,
+          "oldPrice": 799
         }
       ],
       "genres": [
@@ -1608,6 +1753,14 @@
           "price": 1999,
           "oldPrice": 2400,
           "popular": false
+        },
+        {
+          "id": "monster-hunter-world-dlc-iceborne",
+          "type": "dlc",
+          "label": "Iceborne",
+          "price": 1499,
+          "oldPrice": 1899,
+          "popular": true
         }
       ],
       "genres": [
@@ -1646,6 +1799,14 @@
           "price": 1799,
           "oldPrice": 2160,
           "popular": false
+        },
+        {
+          "id": "monster-hunter-rise-dlc-sunbreak",
+          "type": "dlc",
+          "label": "Sunbreak",
+          "price": 1799,
+          "oldPrice": 2199,
+          "popular": true
         }
       ],
       "genres": [
@@ -1720,6 +1881,13 @@
           "price": 2499,
           "oldPrice": 3000,
           "popular": false
+        },
+        {
+          "id": "resident-evil-4-dlc-separate-ways",
+          "type": "dlc",
+          "label": "Separate Ways",
+          "price": 999,
+          "oldPrice": 1299
         }
       ],
       "genres": [
@@ -1758,6 +1926,13 @@
           "price": 1999,
           "oldPrice": 2400,
           "popular": true
+        },
+        {
+          "id": "resident-evil-village-dlc-winters-expansion",
+          "type": "dlc",
+          "label": "Winters' Expansion",
+          "price": 999,
+          "oldPrice": 1299
         }
       ],
       "genres": [
@@ -1911,6 +2086,20 @@
           "price": 2999,
           "oldPrice": 3600,
           "popular": false
+        },
+        {
+          "id": "alan-wake-2-dlc-night-springs",
+          "type": "dlc",
+          "label": "Night Springs",
+          "price": 999,
+          "oldPrice": 1249
+        },
+        {
+          "id": "alan-wake-2-dlc-lake-house",
+          "type": "dlc",
+          "label": "The Lake House",
+          "price": 999,
+          "oldPrice": 1249
         }
       ],
       "genres": [
@@ -1949,6 +2138,20 @@
           "price": 1299,
           "oldPrice": 1560,
           "popular": true
+        },
+        {
+          "id": "control-dlc-foundation",
+          "type": "dlc",
+          "label": "The Foundation",
+          "price": 799,
+          "oldPrice": 999
+        },
+        {
+          "id": "control-dlc-awe",
+          "type": "dlc",
+          "label": "AWE",
+          "price": 799,
+          "oldPrice": 999
         }
       ],
       "genres": [
@@ -2063,6 +2266,13 @@
           "price": 2499,
           "oldPrice": 3000,
           "popular": false
+        },
+        {
+          "id": "hitman-world-of-assassination-dlc-seven-deadly-sins",
+          "type": "dlc",
+          "label": "Seven Deadly Sins Collection",
+          "price": 1299,
+          "oldPrice": 1599
         }
       ],
       "genres": [
@@ -2100,6 +2310,28 @@
           "price": 2499,
           "oldPrice": 3000,
           "popular": false
+        },
+        {
+          "id": "assassins-creed-valhalla-dlc-wrath-of-the-druids",
+          "type": "dlc",
+          "label": "Wrath of the Druids",
+          "price": 1499,
+          "oldPrice": 1799
+        },
+        {
+          "id": "assassins-creed-valhalla-dlc-siege-of-paris",
+          "type": "dlc",
+          "label": "Siege of Paris",
+          "price": 1499,
+          "oldPrice": 1799
+        },
+        {
+          "id": "assassins-creed-valhalla-dlc-dawn-of-ragnarok",
+          "type": "dlc",
+          "label": "Dawn of Ragnarök",
+          "price": 2499,
+          "oldPrice": 2999,
+          "popular": true
         }
       ],
       "genres": [
@@ -2213,6 +2445,34 @@
           "price": 1999,
           "oldPrice": 2400,
           "popular": false
+        },
+        {
+          "id": "far-cry-6-dlc-vaas-insanity",
+          "type": "dlc",
+          "label": "Vaas: Безумие",
+          "price": 599,
+          "oldPrice": 749
+        },
+        {
+          "id": "far-cry-6-dlc-pagan-control",
+          "type": "dlc",
+          "label": "Pagan: Контроль",
+          "price": 599,
+          "oldPrice": 749
+        },
+        {
+          "id": "far-cry-6-dlc-joseph-collapse",
+          "type": "dlc",
+          "label": "Joseph: Падение",
+          "price": 599,
+          "oldPrice": 749
+        },
+        {
+          "id": "far-cry-6-dlc-lost-between-worlds",
+          "type": "dlc",
+          "label": "Lost Between Worlds",
+          "price": 999,
+          "oldPrice": 1249
         }
       ],
       "genres": [
@@ -2289,6 +2549,13 @@
           "price": 999,
           "oldPrice": 1200,
           "popular": false
+        },
+        {
+          "id": "the-division-2-dlc-warlords-of-new-york",
+          "type": "dlc",
+          "label": "Warlords of New York",
+          "price": 1499,
+          "oldPrice": 1899
         }
       ],
       "genres": [
@@ -2477,6 +2744,13 @@
           "price": 1999,
           "oldPrice": 2400,
           "popular": false
+        },
+        {
+          "id": "horizon-zero-dawn-dlc-frozen-wilds",
+          "type": "dlc",
+          "label": "The Frozen Wilds",
+          "price": 999,
+          "oldPrice": 1249
         }
       ],
       "genres": [
@@ -2515,6 +2789,13 @@
           "price": 3999,
           "oldPrice": 4800,
           "popular": true
+        },
+        {
+          "id": "horizon-forbidden-west-dlc-burning-shores",
+          "type": "dlc",
+          "label": "Burning Shores",
+          "price": 1499,
+          "oldPrice": 1899
         }
       ],
       "genres": [
@@ -3004,6 +3285,20 @@
           "price": 1299,
           "oldPrice": 1560,
           "popular": false
+        },
+        {
+          "id": "doom-eternal-dlc-ancient-gods-one",
+          "type": "dlc",
+          "label": "The Ancient Gods — Part One",
+          "price": 999,
+          "oldPrice": 1249
+        },
+        {
+          "id": "doom-eternal-dlc-ancient-gods-two",
+          "type": "dlc",
+          "label": "The Ancient Gods — Part Two",
+          "price": 999,
+          "oldPrice": 1249
         }
       ],
       "genres": [
@@ -3079,6 +3374,21 @@
           "price": 2999,
           "oldPrice": 3600,
           "popular": true
+        },
+        {
+          "id": "forza-horizon-5-dlc-hot-wheels",
+          "type": "dlc",
+          "label": "Hot Wheels",
+          "price": 999,
+          "oldPrice": 1249,
+          "popular": true
+        },
+        {
+          "id": "forza-horizon-5-dlc-rally-adventure",
+          "type": "dlc",
+          "label": "Rally Adventure",
+          "price": 999,
+          "oldPrice": 1249
         }
       ],
       "genres": [
@@ -3490,6 +3800,14 @@
           "price": 1299,
           "oldPrice": 1560,
           "popular": false
+        },
+        {
+          "id": "factorio-dlc-space-age",
+          "type": "dlc",
+          "label": "Space Age",
+          "price": 1499,
+          "oldPrice": 1899,
+          "popular": true
         }
       ],
       "genres": [
@@ -3874,6 +4192,13 @@
           "price": 999,
           "oldPrice": 1200,
           "popular": false
+        },
+        {
+          "id": "elite-dangerous-dlc-odyssey",
+          "type": "dlc",
+          "label": "Odyssey",
+          "price": 1499,
+          "oldPrice": 1899
         }
       ],
       "genres": [
@@ -3912,6 +4237,21 @@
           "price": 1999,
           "oldPrice": 2400,
           "popular": false
+        },
+        {
+          "id": "civilization-6-dlc-rise-and-fall",
+          "type": "dlc",
+          "label": "Rise and Fall",
+          "price": 999,
+          "oldPrice": 1299
+        },
+        {
+          "id": "civilization-6-dlc-gathering-storm",
+          "type": "dlc",
+          "label": "Gathering Storm",
+          "price": 1199,
+          "oldPrice": 1499,
+          "popular": true
         }
       ],
       "genres": [
@@ -3949,6 +4289,27 @@
           "price": 2499,
           "oldPrice": 3000,
           "popular": false
+        },
+        {
+          "id": "total-war-warhammer-3-dlc-shadows-of-change",
+          "type": "dlc",
+          "label": "Shadows of Change",
+          "price": 999,
+          "oldPrice": 1249
+        },
+        {
+          "id": "total-war-warhammer-3-dlc-thrones-of-decay",
+          "type": "dlc",
+          "label": "Thrones of Decay",
+          "price": 999,
+          "oldPrice": 1249
+        },
+        {
+          "id": "total-war-warhammer-3-dlc-omens-of-destruction",
+          "type": "dlc",
+          "label": "Omens of Destruction",
+          "price": 999,
+          "oldPrice": 1249
         }
       ],
       "genres": [
@@ -3985,6 +4346,28 @@
           "price": 1999,
           "oldPrice": 2400,
           "popular": false
+        },
+        {
+          "id": "crusader-kings-3-dlc-tours-and-tournaments",
+          "type": "dlc",
+          "label": "Tours and Tournaments",
+          "price": 999,
+          "oldPrice": 1249
+        },
+        {
+          "id": "crusader-kings-3-dlc-legends-of-the-dead",
+          "type": "dlc",
+          "label": "Legends of the Dead",
+          "price": 999,
+          "oldPrice": 1249
+        },
+        {
+          "id": "crusader-kings-3-dlc-roads-to-power",
+          "type": "dlc",
+          "label": "Roads to Power",
+          "price": 999,
+          "oldPrice": 1249,
+          "popular": true
         }
       ],
       "genres": [
@@ -4023,6 +4406,35 @@
           "price": 1499,
           "oldPrice": 1800,
           "popular": true
+        },
+        {
+          "id": "stellaris-dlc-utopia",
+          "type": "dlc",
+          "label": "Utopia",
+          "price": 799,
+          "oldPrice": 999
+        },
+        {
+          "id": "stellaris-dlc-federations",
+          "type": "dlc",
+          "label": "Federations",
+          "price": 799,
+          "oldPrice": 999
+        },
+        {
+          "id": "stellaris-dlc-nemesis",
+          "type": "dlc",
+          "label": "Nemesis",
+          "price": 999,
+          "oldPrice": 1249
+        },
+        {
+          "id": "stellaris-dlc-overlord",
+          "type": "dlc",
+          "label": "Overlord",
+          "price": 999,
+          "oldPrice": 1249,
+          "popular": true
         }
       ],
       "genres": [
@@ -4060,6 +4472,28 @@
           "price": 1499,
           "oldPrice": 1800,
           "popular": false
+        },
+        {
+          "id": "hearts-of-iron-4-dlc-by-blood-alone",
+          "type": "dlc",
+          "label": "By Blood Alone",
+          "price": 599,
+          "oldPrice": 749
+        },
+        {
+          "id": "hearts-of-iron-4-dlc-no-step-back",
+          "type": "dlc",
+          "label": "No Step Back",
+          "price": 599,
+          "oldPrice": 749
+        },
+        {
+          "id": "hearts-of-iron-4-dlc-arms-against-tyranny",
+          "type": "dlc",
+          "label": "Arms Against Tyranny",
+          "price": 999,
+          "oldPrice": 1249,
+          "popular": true
         }
       ],
       "genres": [
@@ -4097,6 +4531,14 @@
           "price": 1499,
           "oldPrice": 1800,
           "popular": false
+        },
+        {
+          "id": "age-of-empires-4-dlc-sultans-ascend",
+          "type": "dlc",
+          "label": "The Sultans Ascend",
+          "price": 1499,
+          "oldPrice": 1899,
+          "popular": true
         }
       ],
       "genres": [
@@ -4133,6 +4575,28 @@
           "price": 899,
           "oldPrice": 1080,
           "popular": false
+        },
+        {
+          "id": "xcom-2-dlc-war-of-the-chosen",
+          "type": "dlc",
+          "label": "War of the Chosen",
+          "price": 1199,
+          "oldPrice": 1499,
+          "popular": true
+        },
+        {
+          "id": "xcom-2-dlc-shens-last-gift",
+          "type": "dlc",
+          "label": "Shen's Last Gift",
+          "price": 599,
+          "oldPrice": 749
+        },
+        {
+          "id": "xcom-2-dlc-alien-hunters",
+          "type": "dlc",
+          "label": "Alien Hunters",
+          "price": 599,
+          "oldPrice": 749
         }
       ],
       "genres": [
@@ -4208,6 +4672,21 @@
           "price": 2499,
           "oldPrice": 3000,
           "popular": true
+        },
+        {
+          "id": "cities-skylines-2-dlc-beach-properties",
+          "type": "dlc",
+          "label": "Beach Properties",
+          "price": 599,
+          "oldPrice": 749
+        },
+        {
+          "id": "cities-skylines-2-dlc-bridges-and-ports",
+          "type": "dlc",
+          "label": "Bridges & Ports",
+          "price": 999,
+          "oldPrice": 1249,
+          "popular": true
         }
       ],
       "genres": [
@@ -4245,6 +4724,35 @@
           "price": 1999,
           "oldPrice": 2400,
           "popular": false
+        },
+        {
+          "id": "anno-1800-dlc-sunken-treasures",
+          "type": "dlc",
+          "label": "Sunken Treasures",
+          "price": 599,
+          "oldPrice": 749
+        },
+        {
+          "id": "anno-1800-dlc-the-passage",
+          "type": "dlc",
+          "label": "The Passage",
+          "price": 599,
+          "oldPrice": 749
+        },
+        {
+          "id": "anno-1800-dlc-docklands",
+          "type": "dlc",
+          "label": "Docklands",
+          "price": 599,
+          "oldPrice": 749
+        },
+        {
+          "id": "anno-1800-dlc-new-world-rising",
+          "type": "dlc",
+          "label": "New World Rising",
+          "price": 599,
+          "oldPrice": 749,
+          "popular": true
         }
       ],
       "genres": [
@@ -4282,6 +4790,35 @@
           "price": 999,
           "oldPrice": 1200,
           "popular": false
+        },
+        {
+          "id": "rimworld-dlc-royalty",
+          "type": "dlc",
+          "label": "Royalty",
+          "price": 799,
+          "oldPrice": 999
+        },
+        {
+          "id": "rimworld-dlc-ideology",
+          "type": "dlc",
+          "label": "Ideology",
+          "price": 799,
+          "oldPrice": 999
+        },
+        {
+          "id": "rimworld-dlc-biotech",
+          "type": "dlc",
+          "label": "Biotech",
+          "price": 999,
+          "oldPrice": 1249,
+          "popular": true
+        },
+        {
+          "id": "rimworld-dlc-anomaly",
+          "type": "dlc",
+          "label": "Anomaly",
+          "price": 999,
+          "oldPrice": 1249
         }
       ],
       "genres": [
@@ -4434,6 +4971,27 @@
           "price": 999,
           "oldPrice": 1200,
           "popular": false
+        },
+        {
+          "id": "dead-by-daylight-dlc-castlevania",
+          "type": "dlc",
+          "label": "Глава Castlevania",
+          "price": 499,
+          "oldPrice": 649
+        },
+        {
+          "id": "dead-by-daylight-dlc-all-things-wicked",
+          "type": "dlc",
+          "label": "Глава All Things Wicked",
+          "price": 499,
+          "oldPrice": 649
+        },
+        {
+          "id": "dead-by-daylight-dlc-doomed-course",
+          "type": "dlc",
+          "label": "Глава Doomed Course",
+          "price": 499,
+          "oldPrice": 649
         }
       ],
       "genres": [
@@ -4662,6 +5220,13 @@
           "price": 1299,
           "oldPrice": 1560,
           "popular": false
+        },
+        {
+          "id": "outer-wilds-dlc-echoes-of-the-eye",
+          "type": "dlc",
+          "label": "Echoes of the Eye",
+          "price": 599,
+          "oldPrice": 749
         }
       ],
       "genres": [
