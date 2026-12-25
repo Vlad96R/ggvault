@@ -11,6 +11,12 @@
       "rules": {
         "react/set-state-in-effect": "off"
       }
+    },
+    {
+      "files": ["src/components/CaptchaField.jsx"],
+      "rules": {
+        "react/set-state-in-effect": "off"
+      }
     }
   ]
 }

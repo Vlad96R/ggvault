@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import EmptyArt from '../components/EmptyArt.jsx'
 import Icon from '../components/Icon.jsx'
 import LiveStatus from '../components/LiveStatus.jsx'
@@ -224,8 +224,18 @@ export default function Admin() {
   const [aiKeyEdit, setAiKeyEdit] = useState(null)
   const [aiKeyDraft, setAiKeyDraft] = useState('')
   const [aiKeyError, setAiKeyError] = useState('')
-  // Активный раздел админки: заказы, сотрудники, товары, игры, промокоды, нейросети
-  const [adminTab, setAdminTab] = useState('orders')
+  // Активный раздел админки: заказы, сотрудники, товары, игры, промокоды, нейросети.
+  // Держим его в URL (?tab=games): после обновления страницы сотрудник
+  // остаётся на своей вкладке, а ссылку на раздел можно отправить коллеге.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [adminTab, setAdminTabState] = useState(() => searchParams.get('tab') ?? 'orders')
+  const setAdminTab = (id) => {
+    setAdminTabState(id)
+    const next = new URLSearchParams(searchParams)
+    if (id === 'orders') next.delete('tab') // вкладка по умолчанию — адрес короче
+    else next.set('tab', id)
+    setSearchParams(next, { replace: true })
+  }
   // Просмотр таблиц БД (только админ): список таблиц и содержимое выбранной
   const [dbTables, setDbTables] = useState([])
   const [dbTableId, setDbTableId] = useState('')
@@ -245,7 +255,9 @@ export default function Admin() {
   const [dbDateTo, setDbDateTo] = useState('')
   // Сортировка: столбец и направление (asc — по возрастанию/А→Я, desc — наоборот)
   const [dbSort, setDbSort] = useState(null)
-  // Сотрудники: форма добавления аккаунта оператора, исполнителя или админа
+  // Сотрудники: форма добавления аккаунта оператора, исполнителя или админа.
+  // Форма скрыта по умолчанию — открывается кнопкой в шапке раздела
+  const [staffFormOpen, setStaffFormOpen] = useState(false)
   const [staffForm, setStaffForm] = useState(emptyStaffForm)
   const [staffErrors, setStaffErrors] = useState({})
   const [staffBusy, setStaffBusy] = useState(false)
@@ -1362,6 +1374,7 @@ export default function Admin() {
       pushToast(`${member.name} добавлен(а) в команду · ${staffRoles[member.role]}`)
       setStaffForm((prev) => ({ ...emptyStaffForm, role: prev.role }))
       setStaffErrors({})
+      setStaffFormOpen(false)
     } catch (error) {
       pushToast(error.message, 'error')
       if (error.field) setStaffErrors({ [error.field]: error.message })
@@ -1683,6 +1696,11 @@ export default function Admin() {
       : [{ ...ordersTab, label: 'Заказы', icon: 'clock' }, gamesTab, assortmentTab]
   const hasTabs = visibleTabs.length > 0
 
+  // Вкладка из URL может быть недоступна этой роли (например ?tab=promos
+  // у оператора) — показываем первую доступную, состояние не трогаем
+  const activeTab =
+    hasTabs && visibleTabs.some((tab) => tab.id === adminTab) ? adminTab : 'orders'
+
   return (
     <div className="page admin-page">
       <section className="page-head admin-head">
@@ -1718,23 +1736,24 @@ export default function Admin() {
 
       <section className="section admin-section">
         <div
-          className={`container${isAdmin && adminTab === 'tables' ? ' admin-tables-page' : ''}`}
+          className={`container${isAdmin && activeTab === 'tables' ? ' admin-tables-page' : ''}`}
         >
           {hasTabs && (
-            <div
-              className="type-tabs admin-tabs"
-              role="tablist"
-              aria-label="Разделы админки"
-            >
+            <div className="admin-tabs-wrap">
+              <div
+                className="type-tabs admin-tabs"
+                role="tablist"
+                aria-label="Разделы админки"
+              >
               {visibleTabs.map((tab) => (
                 <button
                   key={tab.id}
                   type="button"
                   role="tab"
                   id={`admin-tab-${tab.id}`}
-                  aria-selected={adminTab === tab.id}
+                  aria-selected={activeTab === tab.id}
                   aria-controls={`admin-panel-${tab.id}`}
-                  className={`type-tab${adminTab === tab.id ? ' active' : ''}`}
+                  className={`type-tab${activeTab === tab.id ? ' active' : ''}`}
                   onClick={() => setAdminTab(tab.id)}
                 >
                   <Icon name={tab.icon} size={15} />
@@ -1742,10 +1761,11 @@ export default function Admin() {
                   {tab.badge > 0 && <span>{tab.badge}</span>}
                 </button>
               ))}
+              </div>
             </div>
           )}
 
-          {adminTab === 'orders' && (
+          {activeTab === 'orders' && (
             <div
               id={hasTabs ? 'admin-panel-orders' : undefined}
               role={hasTabs ? 'tabpanel' : undefined}
@@ -2531,7 +2551,7 @@ export default function Admin() {
             </div>
           )}
 
-          {(isAdmin || isBooster) && adminTab === 'keys' && (
+          {(isAdmin || isBooster) && activeTab === 'keys' && (
             <section
               className="panel admin-catalog-panel admin-tab-panel"
               id="admin-panel-keys"
@@ -2660,7 +2680,7 @@ export default function Admin() {
             </section>
           )}
 
-          {isAdmin && adminTab === 'staff' && (
+          {isAdmin && activeTab === 'staff' && (
             <section
               className="panel admin-catalog-panel admin-tab-panel"
               id="admin-panel-staff"
@@ -2671,14 +2691,28 @@ export default function Admin() {
                 <div>
                   <h2>Сотрудники</h2>
                   <p className="muted">
-                    Новый аккаунт сразу сможет войти в центр заказов со своей почтой и паролем
+                    Вся смена: администраторы, операторы и исполнители. Новый аккаунт сразу
+                    сможет войти в центр заказов со своей почтой и паролем
                   </p>
                 </div>
-                <span className="step-chip">Admin</span>
+                <button
+                  type="button"
+                  className={`btn btn-sm ${staffFormOpen ? 'btn-ghost' : 'btn-primary'}`}
+                  onClick={() => setStaffFormOpen((open) => !open)}
+                >
+                  {staffFormOpen ? (
+                    'Скрыть форму'
+                  ) : (
+                    <>
+                      <Icon name="plus" size={14} /> Добавить сотрудника
+                    </>
+                  )}
+                </button>
               </div>
 
-              <div className="admin-catalog-grid">
-                <form className="admin-catalog-form" onSubmit={submitStaff} noValidate>
+              {staffFormOpen && (
+                <div className="admin-catalog-grid admin-catalog-grid-single">
+                  <form className="admin-catalog-form" onSubmit={submitStaff} noValidate>
                   <h3>Новый сотрудник</h3>
                   <div className="form-grid">
                     <label className={`field${staffErrors.name ? ' has-error' : ''}`}>
@@ -2778,45 +2812,54 @@ export default function Admin() {
                     <Icon name="plus" size={16} />{' '}
                     {staffBusy ? 'Добавляем…' : 'Добавить сотрудника'}
                   </button>
-                </form>
-
-                <div className="admin-catalog-form">
-                  <h3>Команда ({staff.length})</h3>
-                  {staff.length > 0 ? (
-                    <div className="admin-team">
-                      {staff.map((member) => (
-                        <div className="admin-member" key={member.id}>
-                          <span
-                            className="admin-avatar"
-                            style={{ '--member-color': member.color }}
-                            aria-hidden="true"
-                          >
-                            {initialsOf(member.name)}
-                          </span>
-                          <div className="admin-member-meta">
-                            <b>
-                              {member.name}
-                              {member.id === user.id && <span className="admin-you">вы</span>}
-                            </b>
-                            <small>{member.email}</small>
-                          </div>
-                          <span className="step-chip">{staffRoles[member.role]}</span>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="admin-empty-note">Сотрудников пока нет.</p>
-                  )}
-                  <p className="admin-promo-note">
-                    Роль «Администратор» даёт доступ к этому разделу, товарам, промокодам и
-                    настройке нейросетей.
-                  </p>
+                  </form>
                 </div>
+              )}
+
+              <div className="admin-team-block">
+                <h3>Все сотрудники ({staff.length})</h3>
+                {staff.length > 0 ? (
+                  <div className="admin-team">
+                    {staff.map((member) => (
+                      <div
+                        className={`admin-member${member.id === user.id ? ' current' : ''}`}
+                        key={member.id}
+                      >
+                        <span
+                          className="admin-avatar"
+                          style={{ '--member-color': member.color }}
+                          aria-hidden="true"
+                        >
+                          {initialsOf(member.name)}
+                        </span>
+                        <div className="admin-member-meta">
+                          <b>
+                            {member.name}
+                            {member.id === user.id && <span className="admin-you">вы</span>}
+                          </b>
+                          <small>
+                            {member.email}
+                            {member.title ? ` · ${member.title}` : ''}
+                          </small>
+                        </div>
+                        <span className="step-chip">{staffRoles[member.role]}</span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="admin-empty-note">
+                    Сотрудников пока нет — нажмите «Добавить сотрудника», чтобы создать аккаунт
+                  </p>
+                )}
+                <p className="admin-promo-note">
+                  Роль «Администратор» даёт доступ к этому разделу, товарам, промокодам и
+                  настройке нейросетей.
+                </p>
               </div>
             </section>
           )}
 
-          {adminTab === 'games' && (
+          {activeTab === 'games' && (
             <section
               className="panel admin-catalog-panel admin-tab-panel"
               id="admin-panel-games"
@@ -2974,7 +3017,7 @@ export default function Admin() {
             </section>
           )}
 
-          {adminTab === 'assortment' && (
+          {activeTab === 'assortment' && (
             <section
               className="panel admin-catalog-panel admin-tab-panel"
               id="admin-panel-assortment"
@@ -3094,7 +3137,7 @@ export default function Admin() {
             </section>
           )}
 
-          {isAdmin && adminTab === 'promos' && (
+          {isAdmin && activeTab === 'promos' && (
             <section
               className="panel admin-catalog-panel admin-tab-panel"
               id="admin-panel-promos"
@@ -3293,7 +3336,7 @@ export default function Admin() {
             </section>
           )}
 
-          {isAdmin && adminTab === 'ai' && (
+          {isAdmin && activeTab === 'ai' && (
             <section
               className="panel admin-catalog-panel admin-tab-panel"
               id="admin-panel-ai"
@@ -3591,7 +3634,7 @@ export default function Admin() {
             </section>
           )}
 
-          {isAdmin && adminTab === 'tables' && (
+          {isAdmin && activeTab === 'tables' && (
             <section
               className="panel admin-catalog-panel admin-tab-panel"
               id="admin-panel-tables"

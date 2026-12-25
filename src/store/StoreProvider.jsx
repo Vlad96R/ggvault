@@ -59,8 +59,17 @@ const describeError = (data, status) => {
   return 'Не удалось выполнить запрос, попробуйте ещё раз'
 }
 
-const request = async (path, { method = 'GET', body } = {}) => {
+// Обычным запросам хватает 15 секунд; запрос к нейросети ждёт внешний API,
+// поэтому для него таймаут длиннее.
+const DEFAULT_TIMEOUT_MS = 15_000
+const AI_TIMEOUT_MS = 60_000
+
+const request = async (path, { method = 'GET', body, timeoutMs = DEFAULT_TIMEOUT_MS } = {}) => {
   const token = readStorage('ggvault.token', null)
+  // Зависший прокси не отвечает вообще (например, бэкенд не запущен) —
+  // прерываем fetch по таймауту, иначе промис не резолвится никогда.
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), timeoutMs)
   let response
   try {
     response = await fetch(`/api${path}`, {
@@ -70,11 +79,14 @@ const request = async (path, { method = 'GET', body } = {}) => {
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,
+      signal: controller.signal,
     })
   } catch {
     const error = new Error('Нет связи с сервером — проверьте, запущен ли бэкенд')
     error.status = 0
     throw error
+  } finally {
+    clearTimeout(timeout)
   }
   const data = await response.json().catch(() => ({}))
   if (!response.ok) {
@@ -236,6 +248,7 @@ export function StoreProvider({ children }) {
     return request('/chat/ask', {
       method: 'POST',
       body: { text, orderCode, history: history.slice(-10) },
+      timeoutMs: AI_TIMEOUT_MS,
     })
   }, [])
 
@@ -885,7 +898,9 @@ export function StoreProvider({ children }) {
 
   // Капча для форм входа и регистрации: вопрос и одноразовый id
   const fetchCaptcha = useCallback(async () => {
-    return request('/captcha')
+    // Капча — лёгкий запрос: короткий таймаут, чтобы форма не ждала мёртвый
+    // прокси 15 секунд, а быстро показала «сервер не отвечает»
+    return request('/captcha', { timeoutMs: 5000 })
   }, [])
 
   const verifyEmail = useCallback(async ({ code }) => {

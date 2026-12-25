@@ -68,6 +68,13 @@ from .security import (
     verify_password,
 )
 
+# Переменные окружения из .env в корне проекта (файл в git не входит).
+# python-dotenv ставится вместе с uvicorn[standard]; значения из окружения
+# имеют приоритет, поэтому прод-настройки .env не перебивает.
+from dotenv import load_dotenv
+
+load_dotenv()
+
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
@@ -1167,6 +1174,25 @@ AI_SUPPORT_PROMPT = """Ты — поддержка интернет-магази
 Не выдумывай статусы заказов, суммы и сроки — используй только контекст ниже.
 Если вопрос требует ручной проверки, предложи клиенту написать оператору."""
 
+# Формат ответа действует даже при кастомном промпте подключения: чат и подбор
+# игр показывают текст как есть, без рендеринга markdown
+AI_FORMAT_RULE = (
+    "Пиши обычным текстом. Запрещено использовать символы Markdown-разметки: "
+    "**, __, ##, ` и таблицы. Обычные списки через тире допустимы."
+)
+
+# Модели всё равно иногда вставляют разметку — зачищаем самые частые артефакты
+MARKDOWN_BOLD_RE = re.compile(r"\*\*([^*\n]+)\*\*|__([^_\n]+)__")
+MARKDOWN_HEADING_RE = re.compile(r"^\s{0,3}#{1,6}\s+", re.MULTILINE)
+MARKDOWN_CODE_RE = re.compile(r"`([^`\n]+)`")
+
+
+def strip_markdown(text: str) -> str:
+    """Убираем разметку, которую чат показал бы «звёздочками» как текст."""
+    text = MARKDOWN_BOLD_RE.sub(lambda m: m.group(1) or m.group(2) or "", text)
+    text = MARKDOWN_HEADING_RE.sub("", text)
+    return MARKDOWN_CODE_RE.sub(r"\1", text).strip()
+
 AI_ORDER_STATUS_LABELS = {
     "processing": "в обработке",
     "working": "в работе",
@@ -1199,7 +1225,7 @@ AI_RECOMMEND_PROMPT = """Ты — помощник интернет-магази
 {"gameIds": ["elden-ring", "hades"], "comment": "1-2 предложения по-русски о том, почему подходят"}
 Правила:
 - в gameIds — только id из каталога, ничего не выдумывай; порядок — от самой подходящей;
-- в comment — 1-2 коротких предложения по-русски, без списков;
+- в comment — 1-2 коротких предложения по-русски, без списков и markdown-разметки;
 - если клиент назвал бюджет, не предлагай игры дороже него;
 - если запрос общий, предложи самые популярные и высоко оценённые игры каталога."""
 
@@ -1288,7 +1314,8 @@ def build_ai_messages(
 ) -> list[dict[str, str]]:
     """Системная инструкция + проверенный контекст заказа + история диалога."""
     messages: list[dict[str, str]] = [
-        {"role": "system", "content": system_prompt.strip() or AI_SUPPORT_PROMPT}
+        {"role": "system", "content": system_prompt.strip() or AI_SUPPORT_PROMPT},
+        {"role": "system", "content": AI_FORMAT_RULE},
     ]
 
     order_code = (payload.orderCode or "").strip().upper() or None
@@ -1364,7 +1391,7 @@ def request_ai_reply(connection: AiConnection, messages: list[dict[str, str]]) -
     content = content.strip()
     if not content:
         raise HTTPException(status_code=502, detail=request_error)
-    return content[:AI_REPLY_MAX]
+    return strip_markdown(content)[:AI_REPLY_MAX]
 
 
 # ---------- Маршруты ----------

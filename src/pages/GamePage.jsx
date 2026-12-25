@@ -62,7 +62,12 @@ export default function GamePage() {
 
   const [selectedId, setSelectedId] = useState('')
   const [qty, setQty] = useState(1)
+  // Выбранные DLC и количество каждого: { [productId]: qty }. Только для вкладки
+  // «Дополнения (DLC)» — остальные типы товаров выбираются по одному.
+  const [dlcPicks, setDlcPicks] = useState({})
   const [nickname, setNickname] = useState(getStoredNickname)
+
+  const isDlc = selectedType === 'dlc'
 
   const selected = useMemo(
     () =>
@@ -71,6 +76,16 @@ export default function GamePage() {
       typeProducts.find((product) => !product.paused) ??
       typeProducts[0],
     [selectedId, typeProducts],
+  )
+
+  const dlcSelected = useMemo(
+    () =>
+      isDlc
+        ? typeProducts
+            .filter((product) => !product.paused && dlcPicks[product.id] > 0)
+            .map((product) => ({ product, qty: dlcPicks[product.id] }))
+        : [],
+    [isDlc, typeProducts, dlcPicks],
   )
 
   const related = useMemo(() => {
@@ -119,16 +134,44 @@ export default function GamePage() {
     setSelectedId('')
   }
 
-  const handleAdd = () => {
-    if (!selected || selected.paused) return
-    addToCart(game, selected, qty)
+  const toggleDlc = (product) => {
+    if (product.paused) return
+    setDlcPicks((prev) => {
+      const next = { ...prev }
+      if (next[product.id] > 0) delete next[product.id]
+      else next[product.id] = 1
+      return next
+    })
+  }
+
+  const changeDlcQty = (productId, delta) => {
+    setDlcPicks((prev) => {
+      const nextQty = (prev[productId] ?? 0) + delta
+      const next = { ...prev }
+      if (nextQty > 0) next[productId] = Math.min(nextQty, 99)
+      else delete next[productId]
+      return next
+    })
+  }
+
+  const addCurrentToCart = () => {
+    if (isDlc) {
+      if (dlcSelected.length === 0) return false
+      dlcSelected.forEach(({ product, qty: itemQty }) => addToCart(game, product, itemQty))
+    } else {
+      if (!selected || selected.paused) return false
+      addToCart(game, selected, qty)
+    }
     saveNickname()
+    return true
+  }
+
+  const handleAdd = () => {
+    addCurrentToCart()
   }
 
   const handleBuyNow = () => {
-    if (!selected || selected.paused) return
-    addToCart(game, selected, qty)
-    saveNickname()
+    if (!addCurrentToCart()) return
     navigate('/checkout')
   }
 
@@ -139,9 +182,25 @@ export default function GamePage() {
   const unitLabel = isCurrency
     ? `${selected.amount.toLocaleString('ru-RU')} ${game.currency}`
     : selected?.label
-  const oldTotal = selected?.oldPrice ? selected.oldPrice * qty : 0
-  const currentTotal = (selected?.price ?? 0) * qty
+
+  // Для DLC считаем сумму по всем выбранным дополнениям, для остальных — по одному товару.
+  const dlcQtyTotal = dlcSelected.reduce((sum, { qty: itemQty }) => sum + itemQty, 0)
+  const dlcOldTotal = dlcSelected.reduce(
+    (sum, { product, qty: itemQty }) => sum + (product.oldPrice ?? 0) * itemQty,
+    0,
+  )
+  const dlcCurrentTotal = dlcSelected.reduce(
+    (sum, { product, qty: itemQty }) => sum + product.price * itemQty,
+    0,
+  )
+  const oldTotal = isDlc ? dlcOldTotal : selected?.oldPrice ? selected.oldPrice * qty : 0
+  const currentTotal = isDlc ? dlcCurrentTotal : (selected?.price ?? 0) * qty
   const savings = oldTotal > currentTotal ? oldTotal - currentTotal : 0
+  const totalLabel = isDlc
+    ? dlcSelected.length > 0
+      ? `Дополнения · ${dlcQtyTotal} шт.`
+      : 'Выберите дополнения'
+    : `${unitLabel} × ${qty}`
 
   return (
     <div className="page game-page">
@@ -220,7 +279,11 @@ export default function GamePage() {
               <div className="panel-head">
                 <div>
                   <h2>Выберите товар</h2>
-                  <p className="muted">Цена указана за одну единицу. Скидки уже включены.</p>
+                  <p className="muted">
+                    {isDlc
+                      ? 'Отметьте нужные дополнения — количество можно задать для каждого.'
+                      : 'Цена указана за одну единицу. Скидки уже включены.'}
+                  </p>
                   <LiveStatus
                     syncedAt={catalogSyncedAt}
                     label="Цены и наличие обновляются автоматически"
@@ -245,9 +308,15 @@ export default function GamePage() {
                 ))}
               </div>
 
-              <div className="pack-grid" role="radiogroup" aria-label="Товары">
+              <div
+                className="pack-grid"
+                role={isDlc ? 'group' : 'radiogroup'}
+                aria-label={isDlc ? 'Дополнения (DLC)' : 'Товары'}
+              >
                 {typeProducts.map((product) => {
-                  const active = product.id === selected?.id
+                  const active = isDlc
+                    ? dlcSelected.some(({ product: picked }) => picked.id === product.id)
+                    : product.id === selected?.id
                   const off = product.oldPrice
                     ? Math.round((1 - product.price / product.oldPrice) * 100)
                     : 0
@@ -256,16 +325,16 @@ export default function GamePage() {
                     <button
                       key={product.id}
                       type="button"
-                      role="radio"
+                      role={isDlc ? 'checkbox' : 'radio'}
                       aria-checked={active}
                       className={`pack-card${active ? ' active' : ''}${
                         product.paused ? ' is-paused' : ''
-                      }`}
+                      }${isDlc ? ' is-checkbox-card' : ''}`}
                       disabled={product.paused}
-                      onClick={() => setSelectedId(product.id)}
+                      onClick={() => (isDlc ? toggleDlc(product) : setSelectedId(product.id))}
                     >
                       <span className="pack-top">
-                        <span className="pack-radio">
+                        <span className={`pack-radio${isDlc ? ' is-checkbox' : ''}`}>
                           {active && <Icon name="check" size={12} />}
                         </span>
                         <span className="pack-badges">
@@ -317,38 +386,90 @@ export default function GamePage() {
                   />
                   <small>{nicknameHints[game.id] ?? 'Можно указать позже на этапе оформления.'}</small>
                 </label>
-                <div className="qty-field">
-                  <span>Количество</span>
-                  <div className="qty qty-lg">
-                    <button
-                      type="button"
-                      onClick={() => setQty((value) => Math.max(1, value - 1))}
-                      aria-label="Уменьшить количество"
-                    >
-                      <Icon name="minus" size={15} />
-                    </button>
-                    <span>{qty}</span>
-                    <button
-                      type="button"
-                      onClick={() => setQty((value) => Math.min(99, value + 1))}
-                      aria-label="Увеличить количество"
-                    >
-                      <Icon name="plus" size={15} />
-                    </button>
+                {isDlc ? (
+                  <div className="dlc-picks">
+                    <span className="dlc-picks-title">Выбранные дополнения</span>
+                    {dlcSelected.length === 0 ? (
+                      <p className="dlc-picks-empty">
+                        Отметьте дополнения выше — здесь появится количество для каждого из них.
+                      </p>
+                    ) : (
+                      <ul className="dlc-picks-list">
+                        {dlcSelected.map(({ product, qty: itemQty }) => (
+                          <li key={product.id} className="dlc-pick">
+                            <span className="dlc-pick-name">{product.label}</span>
+                            <div className="qty">
+                              <button
+                                type="button"
+                                onClick={() => changeDlcQty(product.id, -1)}
+                                aria-label={`Уменьшить количество: ${product.label}`}
+                              >
+                                <Icon name="minus" size={13} />
+                              </button>
+                              <span>{itemQty}</span>
+                              <button
+                                type="button"
+                                onClick={() => changeDlcQty(product.id, 1)}
+                                aria-label={`Увеличить количество: ${product.label}`}
+                              >
+                                <Icon name="plus" size={13} />
+                              </button>
+                            </div>
+                            <span className="dlc-pick-price">
+                              {formatPrice(product.price * itemQty)}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                   </div>
-                </div>
+                ) : (
+                  <div className="qty-field">
+                    <span>Количество</span>
+                    <div className="qty qty-lg">
+                      <button
+                        type="button"
+                        onClick={() => setQty((value) => Math.max(1, value - 1))}
+                        aria-label="Уменьшить количество"
+                      >
+                        <Icon name="minus" size={15} />
+                      </button>
+                      <span>{qty}</span>
+                      <button
+                        type="button"
+                        onClick={() => setQty((value) => Math.min(99, value + 1))}
+                        aria-label="Увеличить количество"
+                      >
+                        <Icon name="plus" size={15} />
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="purchase-footer">
                 <div className="purchase-total">
-                  <span>
-                    {unitLabel} × {qty}
-                  </span>
+                  <span>{totalLabel}</span>
                   <b>{formatPrice(currentTotal)}</b>
                   {savings > 0 && <em>Выгода {formatPrice(savings)}</em>}
                 </div>
                 {!isStaff &&
-                  (selected?.paused ? (
+                  (isDlc ? (
+                    dlcSelected.length === 0 ? (
+                      <p className="purchase-paused" role="status">
+                        Отметьте хотя бы одно дополнение — в корзину попадут все выбранные
+                      </p>
+                    ) : (
+                      <div className="purchase-actions">
+                        <button type="button" className="btn btn-ghost" onClick={handleAdd}>
+                          <Icon name="cart" size={17} /> В корзину
+                        </button>
+                        <button type="button" className="btn btn-primary" onClick={handleBuyNow}>
+                          Купить сейчас <Icon name="arrowRight" size={16} />
+                        </button>
+                      </div>
+                    )
+                  ) : selected?.paused ? (
                     <p className="purchase-paused" role="status">
                       Продажа этого товара приостановлена — выберите другой пакет
                     </p>

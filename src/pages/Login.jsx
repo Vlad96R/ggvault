@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import Icon from '../components/Icon.jsx'
 import CaptchaField from '../components/CaptchaField.jsx'
 import PasswordField from '../components/PasswordField.jsx'
+import TwoFAModal from '../components/TwoFAModal.jsx'
 import { isStaffRole } from '../data/staff.js'
 import { useStore } from '../store/context.js'
 
@@ -17,7 +18,9 @@ export default function Login() {
   const [captchaReset, setCaptchaReset] = useState(0)
   const [errors, setErrors] = useState({})
   const [submitting, setSubmitting] = useState(false)
-  // Второй фактор: challenge приходит после верного пароля
+  // Второй фактор: отдельное окно открывается только когда сервер после верного
+  // пароля сообщил challenge — у аккаунта включена двухэтапная авторизация.
+  // Без неё окно не появляется: вход завершается сразу после пароля и капчи
   const [challenge, setChallenge] = useState(null)
   const [twoFACode, setTwoFACode] = useState('')
 
@@ -28,6 +31,14 @@ export default function Login() {
   const updateField = (field, value) => {
     setForm((prev) => ({ ...prev, [field]: value }))
     setErrors((prev) => ({ ...prev, [field]: undefined }))
+  }
+
+  const resetTwoFA = () => {
+    setChallenge(null)
+    setTwoFACode('')
+    // Капча одноразовая: она потрачена на первый шаг входа
+    setCaptcha(null)
+    setCaptchaReset((value) => value + 1)
   }
 
   const handleSubmit = async (event) => {
@@ -44,18 +55,14 @@ export default function Login() {
     }
 
     setSubmitting(true)
-    const result = await login({ ...form, captcha, totpCode: twoFACode })
+    const result = await login({ ...form, captcha })
     setSubmitting(false)
 
     if (!result.ok) {
       if (result.twoFactorRequired) {
+        // У аккаунта включён второй фактор — открываем отдельное окно ввода кода
         setChallenge(result.challenge)
-        if (result.message) {
-          setErrors({ code: result.message })
-          pushToast(result.message, 'error')
-        } else {
-          setErrors({})
-        }
+        setErrors({})
         return
       }
       setErrors((prev) => ({ ...prev, [result.field]: result.message }))
@@ -71,8 +78,7 @@ export default function Login() {
     navigate(target, { replace: true })
   }
 
-  const handle2FA = async (event) => {
-    event.preventDefault()
+  const handle2FA = async () => {
     setSubmitting(true)
     const result = await login2FA({ challenge, code: twoFACode })
     setSubmitting(false)
@@ -101,116 +107,69 @@ export default function Login() {
               пароля, которые вы указали при регистрации.
             </p>
           </div>
-          {challenge ? (
-            <form className="panel auth-panel" onSubmit={handle2FA} noValidate>
-              <div className="auth-form">
-                <label className={`field${errors.code ? ' has-error' : ''}`}>
-                  <span>Код подтверждения *</span>
-                  <input
-                    value={twoFACode}
-                    onChange={(event) => {
-                      setTwoFACode(event.target.value)
-                      setErrors({})
-                    }}
-                    placeholder="123456 или XXXX-XXXX"
-                    autoComplete="one-time-code"
-                    autoFocus
-                    aria-invalid={Boolean(errors.code)}
-                  />
-                  {errors.code ? <small className="field-error">{errors.code}</small> : null}
-                </label>
-                <button
-                  type="submit"
-                  className="btn btn-primary btn-block btn-lg"
-                  disabled={submitting || !twoFACode.trim()}
-                >
-                  <Icon name="arrowRight" size={17} />
-                  {submitting ? 'Проверяем…' : 'Подтвердить вход'}
-                </button>
-                <p className="auth-switch">
-                  <button
-                    type="button"
-                    className="link-btn"
-                    onClick={() => {
-                      setChallenge(null)
-                      setTwoFACode('')
-                      setCaptcha(null)
-                      setCaptchaReset((value) => value + 1)
-                    }}
-                  >
-                    Войти другим способом
-                  </button>
-                </p>
-              </div>
-            </form>
-          ) : (
-            <form className="panel auth-panel" onSubmit={handleSubmit} noValidate>
-              <div className="auth-form">
-                <label className={`field${errors.email ? ' has-error' : ''}`}>
-                  <span>E-mail *</span>
-                  <input
-                    type="email"
-                    value={form.email}
-                    onChange={(event) => updateField('email', event.target.value)}
-                    placeholder="you@example.com"
-                    autoComplete="email"
-                    aria-invalid={Boolean(errors.email)}
-                  />
-                  {errors.email ? <small className="field-error">{errors.email}</small> : null}
-                </label>
-
-                <PasswordField
-                  id="login-password"
-                  label="Пароль *"
-                  value={form.password}
-                  onChange={(event) => updateField('password', event.target.value)}
-                  error={errors.password}
-                  placeholder="Ваш пароль"
-                  autoComplete="current-password"
+          <form className="panel auth-panel" onSubmit={handleSubmit} noValidate>
+            <div className="auth-form">
+              <label className={`field${errors.email ? ' has-error' : ''}`}>
+                <span>E-mail *</span>
+                <input
+                  type="email"
+                  value={form.email}
+                  onChange={(event) => updateField('email', event.target.value)}
+                  placeholder="you@example.com"
+                  autoComplete="email"
+                  aria-invalid={Boolean(errors.email)}
                 />
+                {errors.email ? <small className="field-error">{errors.email}</small> : null}
+              </label>
 
-                <label className={`field${errors.code ? ' has-error' : ''}`}>
-                  <span>Код 2FA</span>
-                  <input
-                    value={twoFACode}
-                    onChange={(event) => {
-                      setTwoFACode(
-                        event.target.value
-                          .toUpperCase()
-                          .replace(/[^0-9A-Z-]/g, '')
-                          .slice(0, 9),
-                      )
-                      setErrors((prev) => ({ ...prev, code: undefined }))
-                    }}
-                    inputMode="numeric"
-                    maxLength={9}
-                    placeholder="6 цифр или XXXX-XXXX"
-                    autoComplete="one-time-code"
-                    aria-invalid={Boolean(errors.code)}
-                  />
-                  {errors.code ? <small className="field-error">{errors.code}</small> : null}
-                </label>
+              <PasswordField
+                id="login-password"
+                label="Пароль *"
+                value={form.password}
+                onChange={(event) => updateField('password', event.target.value)}
+                error={errors.password}
+                placeholder="Ваш пароль"
+                autoComplete="current-password"
+              />
 
-                <CaptchaField
-                  onChange={setCaptcha}
-                  error={errors.captcha}
-                  resetSignal={captchaReset}
-                />
+              <CaptchaField
+                onChange={setCaptcha}
+                error={errors.captcha}
+                resetSignal={captchaReset}
+              />
 
-                <button
-                  type="submit"
-                  className="btn btn-primary btn-block btn-lg"
-                  disabled={submitting}
-                >
-                  <Icon name="arrowRight" size={17} />
-                  {submitting ? 'Входим…' : 'Войти в аккаунт'}
-                </button>
+              <button
+                type="submit"
+                className="btn btn-primary btn-block btn-lg"
+                disabled={submitting}
+              >
+                <Icon name="arrowRight" size={17} />
+                {submitting ? 'Входим…' : 'Войти в аккаунт'}
+              </button>
 
-                <p className="auth-switch">
-                  Нет аккаунта? <Link to="/register">Зарегистрироваться</Link>
-                </p>
-              </div>
-            </form>
+              <p className="auth-switch">
+                Нет аккаунта? <Link to="/register">Зарегистрироваться</Link>
+              </p>
+            </div>
+          </form>
+
+          {challenge && (
+            <TwoFAModal
+              code={twoFACode}
+              onCodeChange={(value) => {
+                setTwoFACode(
+                  value
+                    .toUpperCase()
+                    .replace(/[^0-9A-Z-]/g, '')
+                    .slice(0, 9),
+                )
+                setErrors({})
+              }}
+              error={errors.code}
+              submitting={submitting}
+              onConfirm={handle2FA}
+              onCancel={resetTwoFA}
+            />
           )}
         </div>
       </section>

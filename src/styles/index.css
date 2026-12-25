@@ -2768,6 +2768,11 @@ html[data-theme='light'] .preorder-note {
   transition: all 0.18s ease;
 }
 
+/* DLC выбираются как флажки: можно отметить несколько дополнений */
+.pack-radio.is-checkbox {
+  border-radius: 6px;
+}
+
 .pack-card.active .pack-radio,
 .payment-card.active .pack-radio {
   border-color: var(--violet);
@@ -2994,6 +2999,61 @@ html[data-theme='light'] .preorder-note {
 .qty-lg span {
   min-width: 40px;
   font-size: 1rem;
+}
+
+/* Выбранные DLC с количеством для каждого дополнения */
+.dlc-picks {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dlc-picks-title {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted-strong);
+}
+
+.dlc-picks-empty {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px dashed var(--border);
+  border-radius: 11px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.dlc-picks-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dlc-pick {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.dlc-pick-name {
+  flex: 1;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.dlc-pick-price {
+  min-width: 78px;
+  text-align: right;
+  font-size: 0.85rem;
+  font-weight: 700;
 }
 
 .purchase-footer {
@@ -4481,6 +4541,14 @@ html[data-theme='light'] .preorder-note {
   font-size: 0.85rem;
   font-weight: 600;
   user-select: none;
+}
+
+/* Вопрос не загрузился: бэкенд не отвечает или вернул ошибку */
+.captcha-question.is-error {
+  border-color: rgba(225, 29, 72, 0.4);
+  background: rgba(225, 29, 72, 0.07);
+  color: var(--red);
+  font-weight: 500;
 }
 
 /* Демо-подсказка с кодом подтверждения (SMTP не настроен) */
@@ -8126,6 +8194,26 @@ html[data-theme='light'] .order-key {
   gap: 6px;
 }
 
+/* Список всех сотрудников под формой добавления */
+.admin-team-block {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.1);
+}
+
+.admin-team-block h3 {
+  margin: 0;
+  font-size: 1.02rem;
+  letter-spacing: -0.01em;
+}
+
+html[data-theme='light'] .admin-team-block {
+  border-top-color: rgba(29, 25, 48, 0.12);
+}
+
 .admin-member {
   display: flex;
   align-items: center;
@@ -8649,6 +8737,10 @@ html[data-theme='light'] .pack-card:hover {
   background: rgba(29, 25, 48, 0.05);
 }
 
+html[data-theme='light'] .dlc-pick {
+  background: rgba(29, 25, 48, 0.04);
+}
+
 html[data-theme='light'] .admin-search-clear,
 html[data-theme='light'] .chat-badge {
   background: rgba(29, 25, 48, 0.08);
@@ -8890,6 +8982,11 @@ html[data-theme='light'] .admin-entity-search {
   width: min(760px, 100%);
 }
 
+/* Окно второго фактора входа: компактное, по центру экрана */
+.twofa-modal {
+  width: min(420px, 100%);
+}
+
 /* Секция DLC в редакторе игры: список дополнений и форма добавления */
 .admin-dlc-section {
   display: flex;
@@ -9024,6 +9121,14 @@ html[data-theme='light'] .admin-dlc-item {
   max-width: none;
   padding-left: 16px;
   padding-right: 16px;
+}
+
+/* Контейнер на вкладке «Таблицы» растянут на всю ширину — полосу вкладок
+   держим в той же центральной колонке, что и на остальных вкладках */
+.admin-tables-page .admin-tabs-wrap {
+  max-width: var(--container);
+  margin: 0 auto;
+  padding: 0 24px;
 }
 
 .admin-table-toolbar {

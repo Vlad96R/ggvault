@@ -156,3 +156,44 @@ test('customer buys an activation key', async ({ page }) => {
   await expect(keyCode).toHaveText(/^[A-Z0-9]{5}(-[A-Z0-9]{5}){3}$/)
   await expect(page.getByText('Доставлен').first()).toBeVisible()
 })
+
+test('customer picks several DLCs and sets quantity for each', async ({ page }) => {
+  await page.goto('/game/the-witcher-3?type=dlc')
+  await expect(page.getByRole('heading', { name: 'The Witcher 3: Wild Hunt' })).toBeVisible()
+
+  const hearts = page.getByRole('checkbox', { name: /Hearts of Stone/ })
+  const blood = page.getByRole('checkbox', { name: /Blood and Wine/ })
+  const pickQty = (label) =>
+    page.locator('.dlc-pick', { hasText: label }).locator('.qty span')
+
+  // Пока ни одно дополнение не отмечено, покупать нечего.
+  await expect(page.getByRole('button', { name: /В корзину/ })).toHaveCount(0)
+
+  // Можно отметить сразу несколько DLC — выбор не сбрасывает предыдущий.
+  await hearts.click()
+  await expect(hearts).toHaveAttribute('aria-checked', 'true')
+  await blood.click()
+  await expect(hearts).toHaveAttribute('aria-checked', 'true')
+  await expect(blood).toHaveAttribute('aria-checked', 'true')
+
+  // Количество у каждого дополнения своё: 799 + 999 × 2 = 2 797 ₽.
+  await expect(pickQty('Hearts of Stone')).toHaveText('1')
+  await page.getByRole('button', { name: 'Увеличить количество: Blood and Wine' }).click()
+  await expect(pickQty('Blood and Wine')).toHaveText('2')
+  await expect(page.getByText('Дополнения · 3 шт.')).toBeVisible()
+  await expect(page.locator('.purchase-total b')).toHaveText(/2\s797\s₽/)
+
+  await page.getByRole('button', { name: /В корзину/ }).click()
+  await page.getByRole('button', { name: /Корзина, товаров: 3/ }).click()
+  const drawer = page.getByRole('dialog', { name: 'Корзина' })
+  await expect(drawer).toContainText('Hearts of Stone')
+  await expect(drawer).toContainText('Blood and Wine')
+  await expect(drawer).toContainText(/2\s797\s₽/)
+
+  // Снятие отметки убирает дополнение из итога, а второе остаётся.
+  await page.keyboard.press('Escape')
+  await blood.click()
+  await expect(blood).toHaveAttribute('aria-checked', 'false')
+  await expect(page.getByText('Дополнения · 1 шт.')).toBeVisible()
+  await expect(page.locator('.purchase-total b')).toHaveText(/799\s₽/)
+})
