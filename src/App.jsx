@@ -13,6 +13,7 @@ import Catalog from './pages/Catalog.jsx'
 import Checkout from './pages/Checkout.jsx'
 import Contacts from './pages/Contacts.jsx'
 import Faq from './pages/Faq.jsx'
+import Favorites from './pages/Favorites.jsx'
 import GamePage from './pages/GamePage.jsx'
 import Home from './pages/Home.jsx'
 import Login from './pages/Login.jsx'
@@ -29,6 +30,7 @@ const pageTitles = {
   '/finder': 'Подбор игры для тебя — GGVAULT',
   '/checkout': 'Оформление заказа — GGVAULT',
   '/orders': 'Мои заказы — GGVAULT',
+  '/favorites': 'Избранное — GGVAULT',
   '/admin': 'Центр заказов — GGVAULT',
   '/login': 'Вход — GGVAULT',
   '/register': 'Регистрация — GGVAULT',
@@ -98,6 +100,14 @@ export default function App() {
             }
           />
           <Route path="/orders" element={<Orders />} />
+          <Route
+            path="/favorites"
+            element={
+              <AuthOnly>
+                <Favorites />
+              </AuthOnly>
+            }
+          />
           <Route
             path="/admin"
             element={

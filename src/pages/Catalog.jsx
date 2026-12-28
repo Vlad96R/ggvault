@@ -24,6 +24,9 @@ const allTypes = {
 
 const typeOptions = [allTypes, ...productTypes]
 
+// Сколько карточек показываем сразу, остальное — кнопкой «Показать ещё»
+const PAGE_SIZE = 12
+
 const minPriceFor = (game, type) => {
   const typed = type === 'all' ? game.products : game.products.filter((product) => product.type === type)
   const list = typed.length ? typed : game.products
@@ -84,6 +87,14 @@ export default function Catalog() {
     : 'all'
   const [sort, setSort] = useState('popular')
   const [filtersOpen, setFiltersOpen] = useState(false)
+  // Показываем первые PAGE_SIZE карточек, остальное — «Показать ещё».
+  // Ключ фильтров храним в состоянии: при смене фильтров счётчик сбрасывается
+  // во время рендера, без эффекта
+  const [pageState, setPageState] = useState({ key: '', count: PAGE_SIZE })
+  const filterKey = [query, activeType, genreParam, activeStatus, yearFrom, yearTo, sort].join('|')
+  const visibleCount = pageState.key === filterKey ? pageState.count : PAGE_SIZE
+  const showMore = () =>
+    setPageState({ key: filterKey, count: visibleCount + PAGE_SIZE })
 
   const { filteredGames, typeCounts, genreCounts, genreBaseCount } = useMemo(() => {
     const search = query.trim().toLowerCase()
@@ -464,11 +475,32 @@ export default function Catalog() {
               </div>
 
               {filteredGames.length > 0 ? (
-                <div className="games-grid">
-                  {filteredGames.map((game) => (
-                    <GameCard key={game.id} game={game} type={activeType} />
-                  ))}
-                </div>
+                <>
+                  <div className="games-grid">
+                    {filteredGames.slice(0, visibleCount).map((game) => (
+                      <GameCard key={game.id} game={game} type={activeType} />
+                    ))}
+                  </div>
+                  {visibleCount < filteredGames.length && (
+                    <div className="load-more">
+                      <button
+                        type="button"
+                        className="btn btn-ghost"
+                        onClick={showMore}
+                      >
+                        Показать ещё{' '}
+                        <small>
+                          (
+                          {Math.min(
+                            PAGE_SIZE,
+                            filteredGames.length - visibleCount,
+                          )}{' '}
+                          из {filteredGames.length - visibleCount})
+                        </small>
+                      </button>
+                    </div>
+                  )}
+                </>
               ) : (
                 <div className="empty-state">
                   <EmptyArt variant="search" />

@@ -45,6 +45,7 @@ from .models import (
     CaptchaChallenge,
     ChatRequest,
     EmailCode,
+    Favorite,
     Game,
     KeyStock,
     LoginChallenge,
@@ -2782,6 +2783,58 @@ def get_catalog(db: DBSession = Depends(get_db)) -> dict:
         "games": [game_to_dict(game) for game in games],
         "countdown": countdown_payload(db),
     }
+
+
+# ---------- Избранное ----------
+
+@app.get("/api/favorites")
+def list_favorites(
+    user: User = Depends(get_current_user),
+    db: DBSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Избранные игры текущего пользователя."""
+    rows = db.scalars(
+        select(Favorite).where(Favorite.user_id == user.id).order_by(Favorite.created_at.desc())
+    ).all()
+    ids = [row.game_id for row in rows]
+    games = {game.id: game_to_dict(game) for game in db.scalars(select(Game)).all()}
+    return {
+        "gameIds": ids,
+        "games": [games[game_id] for game_id in ids if game_id in games],
+    }
+
+
+@app.post("/api/favorites/{game_id}", status_code=201)
+def add_favorite(
+    game_id: str,
+    user: User = Depends(get_current_user),
+    db: DBSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Добавить игру в избранное. Повторный вызов — идемпотентный."""
+    if db.get(Game, game_id) is None:
+        raise HTTPException(status_code=404, detail={"message": "Игра не найдена в каталоге"})
+    existing = db.scalar(
+        select(Favorite).where(Favorite.user_id == user.id, Favorite.game_id == game_id)
+    )
+    if existing is None:
+        db.add(Favorite(user_id=user.id, game_id=game_id))
+        db.commit()
+    return {"gameId": game_id, "favorite": True}
+
+
+@app.delete("/api/favorites/{game_id}", status_code=204)
+def remove_favorite(
+    game_id: str,
+    user: User = Depends(get_current_user),
+    db: DBSession = Depends(get_db),
+) -> None:
+    """Убрать игру из избранного. Отсутствие — считаем удалённой."""
+    row = db.scalar(
+        select(Favorite).where(Favorite.user_id == user.id, Favorite.game_id == game_id)
+    )
+    if row is not None:
+        db.delete(row)
+        db.commit()
 
 
 @app.get("/api/countdown")

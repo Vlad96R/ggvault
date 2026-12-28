@@ -1,12 +1,13 @@
 import { Link } from 'react-router-dom'
 import Icon from './Icon.jsx'
+import Stars from './Stars.jsx'
 import { productTypes } from '../data/games.js'
 import { isStaffRole } from '../data/staff.js'
 import { useStore } from '../store/context.js'
 import { formatPrice } from '../utils/format.js'
 
 export default function GameCard({ game, type }) {
-  const { addToCart, user } = useStore()
+  const { addToCart, user, favorites, toggleFavorite, pushToast } = useStore()
   const typedProducts = type ? game.products.filter((product) => product.type === type) : []
   const products = typedProducts.length ? typedProducts : game.products
   const linkType = typedProducts.length && type !== 'currency' ? type : undefined
@@ -29,6 +30,19 @@ export default function GameCard({ game, type }) {
     addToCart(game, singleProduct, 1)
   }
 
+  const isFavorite = favorites.includes(game.id)
+  const handleFavorite = (event) => {
+    event.preventDefault()
+    event.stopPropagation()
+    if (!user) {
+      pushToast('Войдите, чтобы добавлять игры в избранное', 'error')
+      return
+    }
+    toggleFavorite(game.id, { silent: true }).then((added) => {
+      pushToast(added ? `${game.title} — в избранном` : `${game.title} — убрано из избранного`)
+    })
+  }
+
   return (
     <Link
       to={`/game/${game.id}${linkType ? `?type=${linkType}` : ''}`}
@@ -48,6 +62,20 @@ export default function GameCard({ game, type }) {
             <Icon name="gift" size={12} /> Предзаказ
           </span>
         )}
+        <button
+          type="button"
+          className={`fav-toggle${isFavorite ? ' active' : ''}`}
+          onClick={handleFavorite}
+          aria-label={
+            isFavorite
+              ? `Убрать ${game.title} из избранного`
+              : `Добавить ${game.title} в избранное`
+          }
+          aria-pressed={isFavorite}
+          title={isFavorite ? 'Убрать из избранного' : 'В избранное'}
+        >
+          <Icon name="heart" size={16} strokeWidth={2} />
+        </button>
         <span className="game-tag">{game.genres?.[0] ?? game.category}</span>
         <span className="game-cover-glow" aria-hidden="true" />
       </div>
@@ -57,7 +85,9 @@ export default function GameCard({ game, type }) {
           <p>{subtitle}</p>
         </div>
         <span className="game-rating">
-          <Icon name="star" size={13} /> {game.rating}
+          <Stars value={game.rating} size={13} />
+          <b>{Number(game.rating ?? 0).toFixed(1)}</b>
+          {game.reviews ? <small>{game.reviews}</small> : null}
         </span>
       </div>
       <div className="game-foot">

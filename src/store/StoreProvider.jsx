@@ -90,6 +90,9 @@ const request = async (path, { method = 'GET', body } = {}) => {
 export function StoreProvider({ children }) {
   const [cart, setCart] = useState(() => readStorage('ggvault.cart', []))
   const [orders, setOrders] = useState([])
+  // Избранные игры: список id с сервера, доступны только авторизованному
+  const [favorites, setFavorites] = useState([])
+  const [favoritesLoaded, setFavoritesLoaded] = useState(false)
   const [appliedPromo, setAppliedPromo] = useState(() => readStorage('ggvault.promo', null))
   // Промокоды: статичные как старт, затем догружаются с сервера —
   // добавленные админом появляются без пересборки фронта
@@ -197,6 +200,20 @@ export function StoreProvider({ children }) {
     )
     setOrdersSyncedAt(Date.now())
     return data.orders
+  }, [])
+
+  // Избранное: перечитываем при входе и по кнопке, чтобы сердечки на
+  // карточках совпадали с сервером (например, после покупки с телефона)
+  const syncFavorites = useCallback(async () => {
+    if (!readStorage('ggvault.token', null)) {
+      setFavorites([])
+      setFavoritesLoaded(true)
+      return []
+    }
+    const data = await request('/favorites')
+    setFavorites(data.gameIds ?? [])
+    setFavoritesLoaded(true)
+    return data.gameIds ?? []
   }, [])
 
   // Чат: клиент перечитывает свои обращения, чтобы показать ответ оператора
@@ -319,6 +336,8 @@ export function StoreProvider({ children }) {
       setOrders([])
       setStaff([])
       setPaymentMethods([])
+      setFavorites([])
+      setFavoritesLoaded(false)
       return
     }
     let cancelled = false
@@ -326,6 +345,9 @@ export function StoreProvider({ children }) {
       .catch(() => {
         if (!cancelled) setOrders([])
       })
+    syncFavorites().catch(() => {
+      if (!cancelled) setFavoritesLoaded(true)
+    })
     request('/payment-methods')
       .then((data) => {
         if (!cancelled) setPaymentMethods(data.methods)
@@ -347,7 +369,6 @@ export function StoreProvider({ children }) {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId])
-
   // Уведомления клиенту о выполнении заказа: сравниваем статусы заказов
   // при каждом обновлении и сообщаем о переходе «в работе» → «выполнен»
   const orderStatusesRef = useRef(null)
@@ -405,6 +426,32 @@ export function StoreProvider({ children }) {
       window.setTimeout(() => dismissToast(id), 3600)
     },
     [dismissToast],
+  )
+
+  // Добавить/убрать игру из избранного. Оптимистично переключаем сердечко,
+  // при ошибке откатываем и сообщаем тостом
+  const toggleFavorite = useCallback(
+    async (gameId, { silent = false } = {}) => {
+      const wasFavorite = favorites.includes(gameId)
+      setFavorites((prev) =>
+        wasFavorite ? prev.filter((id) => id !== gameId) : [gameId, ...prev],
+      )
+      try {
+        if (wasFavorite) {
+          await request(`/favorites/${encodeURIComponent(gameId)}`, { method: 'DELETE' })
+        } else {
+          await request(`/favorites/${encodeURIComponent(gameId)}`, { method: 'POST' })
+        }
+        return !wasFavorite
+      } catch (error) {
+        setFavorites((prev) =>
+          wasFavorite ? [gameId, ...prev] : prev.filter((id) => id !== gameId),
+        )
+        if (!silent) pushToast(error.message, 'error')
+        return wasFavorite
+      }
+    },
+    [favorites, pushToast],
   )
 
   // Чат: очередь обращений, которые клиенты адресовали оператору. Её видит вся
@@ -948,6 +995,8 @@ export function StoreProvider({ children }) {
     setChatRequests([])
     setStaff([])
     setPaymentMethods([])
+    setFavorites([])
+    setFavoritesLoaded(false)
   }, [])
 
   const toggleTheme = useCallback(
@@ -1053,6 +1102,10 @@ export function StoreProvider({ children }) {
     reviewsTotal,
     refreshReviews: syncReviews,
     orders,
+    favorites,
+    favoritesLoaded,
+    toggleFavorite,
+    refreshFavorites: syncFavorites,
     paymentMethods,
     addPaymentMethod,
     removePaymentMethod,

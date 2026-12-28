@@ -8,6 +8,7 @@ import { useStore } from '../store/context.js'
 const navLinks = [
   { to: '/catalog', label: 'Каталог' },
   { to: '/finder', label: 'Подбор игры для тебя' },
+  { to: '/favorites', label: 'Избранное' },
   { to: '/#how', label: 'Как это работает' },
   { to: '/reviews', label: 'Отзывы' },
   { to: '/faq', label: 'FAQ' },
