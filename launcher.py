@@ -42,12 +42,27 @@ WEB_PORT = 5173
 
 
 def python_executable() -> str:
-    """Предпочитаем venv проекта — там гарантированно есть uvicorn и PyQt6."""
+    """Предпочитаем venv проекта — там гарантированно есть uvicorn и PyQt6.
+
+    Venv может быть битым (перенос на другую машину, другой путь Python),
+    поэтому проверяем, что интерпретатор реально запускается.
+    """
     if os.name == "nt":
         venv_python = BASE_DIR / ".venv" / "Scripts" / "python.exe"
     else:
         venv_python = BASE_DIR / ".venv" / "bin" / "python"
-    return str(venv_python) if venv_python.exists() else sys.executable
+    if venv_python.exists():
+        try:
+            subprocess.run(
+                [str(venv_python), "--version"],
+                capture_output=True,
+                timeout=10,
+                check=True,
+            )
+            return str(venv_python)
+        except (OSError, subprocess.SubprocessError):
+            pass  # битый venv — откатываемся на текущий интерпретатор
+    return sys.executable
 
 
 def npm_command() -> str:
