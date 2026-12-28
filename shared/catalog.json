@@ -5404,6 +5404,13 @@
       "minTotal": 2000,
       "expiresAt": "2026-12-31",
       "link": "/?promo=SPRING25"
+    },
+    "HAPPYNEWYEAR": {
+      "discount": 0.5,
+      "label": "сс новый годой",
+      "minTotal": 1,
+      "expiresAt": "2026-12-31",
+      "link": "/?promo=HAPPYNEWYEAR"
     }
   }
 }
