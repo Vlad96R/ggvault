@@ -6,7 +6,7 @@ import { useStore } from '../store/context.js'
 import { formatPrice } from '../utils/format.js'
 
 export default function GameCard({ game, type }) {
-  const { addToCart, user } = useStore()
+  const { addToCart, user, favorites, toggleFavorite } = useStore()
   const typedProducts = type ? game.products.filter((product) => product.type === type) : []
   const products = typedProducts.length ? typedProducts : game.products
   const linkType = typedProducts.length && type !== 'currency' ? type : undefined
@@ -17,11 +17,24 @@ export default function GameCard({ game, type }) {
     ? Math.min(...priceProducts.map((product) => product.price))
     : 0
   const typeInfo = productTypes.find((item) => item.id === linkType)
-  const subtitle = typeInfo && linkType !== 'currency' ? typeInfo.label : game.currency
+  // У игр без валюты подзаголовок — тип их товара (ключи, скины и т.п.)
+  const subtitle =
+    typeInfo && linkType !== 'currency'
+      ? typeInfo.label
+      : game.currency ||
+        productTypes.find((item) => item.id === products[0]?.type)?.label ||
+        ''
 
   // Если в карточке всего один активный товар — добавляем его в корзину плюсиком без перехода на страницу игры
   const singleProduct = products.length === 1 && !products[0].paused ? products[0] : null
   const isStaff = isStaffRole(user?.role)
+  const isFavorite = favorites.includes(game.id)
+
+  const handleToggleFavorite = (event) => {
+    event.preventDefault()
+    event.stopPropagation()
+    toggleFavorite(game.id)
+  }
 
   const handleQuickAdd = (event) => {
     event.preventDefault()
@@ -48,6 +61,15 @@ export default function GameCard({ game, type }) {
             <Icon name="gift" size={12} /> Предзаказ
           </span>
         )}
+        <button
+          type="button"
+          className={`game-fav${isFavorite ? ' active' : ''}`}
+          onClick={handleToggleFavorite}
+          aria-label={isFavorite ? `Убрать ${game.title} из избранного` : `Добавить ${game.title} в избранное`}
+          title={isFavorite ? 'Убрать из избранного' : 'Добавить в избранное'}
+        >
+          <Icon name="heart" size={16} />
+        </button>
         <span className="game-tag">{game.genres?.[0] ?? game.category}</span>
         <span className="game-cover-glow" aria-hidden="true" />
       </div>

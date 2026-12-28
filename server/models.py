@@ -350,6 +350,10 @@ class Game(Base):
 
     id: Mapped[str] = mapped_column(String(60), primary_key=True)
     image: Mapped[str] = mapped_column(String(255), default="")
+    # обои игры (фон страницы игры) — data URL после сжатия на клиенте
+    wallpaper: Mapped[str] = mapped_column(Text, default="")
+    # фокус обрезки обоев: CSS background-position ("50% 50%" — центр)
+    wallpaper_focus: Mapped[str] = mapped_column(String(20), default="50% 50%")
     title: Mapped[str] = mapped_column(String(120))
     currency: Mapped[str] = mapped_column(String(40), default="")
     emoji: Mapped[str] = mapped_column(String(10), default="")
@@ -431,6 +435,8 @@ class Product(Base):
     old_price: Mapped[int | None] = mapped_column(Integer, nullable=True)
     bonus: Mapped[int | None] = mapped_column(Integer, nullable=True)
     popular: Mapped[bool] = mapped_column(Boolean, default=False)
+    # карточка товара (изображение) — data URL после сжатия на клиенте
+    image: Mapped[str] = mapped_column(Text, default="")
     # Продажа приостановлена: товар виден в каталоге, но его нельзя купить
     paused: Mapped[bool] = mapped_column(Boolean, default=False)
     # порядок сортировки как в каталоге-сиде

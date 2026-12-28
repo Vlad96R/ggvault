@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import EmptyArt from '../components/EmptyArt.jsx'
 import GameCard from '../components/GameCard.jsx'
 import Icon from '../components/Icon.jsx'
-import { genres, productTypes } from '../data/games.js'
+import { productTypes } from '../data/games.js'
 import { plural } from '../utils/format.js'
 import { useStore } from '../store/context.js'
 
@@ -39,17 +39,16 @@ export default function Catalog() {
     ? requestedType
     : 'all'
   // Стандартные жанры + свои, добавленные через админку (подхватываются сами)
+  // Жанры фильтра — только те, что реально есть у игр каталога:
+  // удалённый админом жанр сразу исчезает из фильтра
   const genreOptions = useMemo(() => {
-    const extras = new Set()
+    const set = new Set()
     games.forEach((game) => {
       ;(game.genres ?? []).forEach((genre) => {
-        if (genre && !genres.includes(genre)) extras.add(genre)
+        if (genre) set.add(genre)
       })
     })
-    return [
-      ...genres,
-      ...[...extras].sort((a, b) => a.localeCompare(b, 'ru', { sensitivity: 'base' })),
-    ]
+    return [...set].sort((a, b) => a.localeCompare(b, 'ru', { sensitivity: 'base' }))
   }, [games])
   // Жанры можно выбирать несколькими: genre=RPG,MMO (старый одиночный тоже работает)
   const genreParam = searchParams.get('genre') ?? ''

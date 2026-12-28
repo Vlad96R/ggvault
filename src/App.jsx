@@ -18,6 +18,7 @@ import Home from './pages/Home.jsx'
 import Login from './pages/Login.jsx'
 import NotFound from './pages/NotFound.jsx'
 import Orders from './pages/Orders.jsx'
+import Favorites from './pages/Favorites.jsx'
 import Finder from './pages/Finder.jsx'
 import Register from './pages/Register.jsx'
 import Reviews from './pages/Reviews.jsx'
@@ -35,6 +36,7 @@ const pageTitles = {
   '/faq': 'Вопросы и ответы — GGVAULT',
   '/contacts': 'Контакты и поддержка — GGVAULT',
   '/reviews': 'Отзывы клиентов — GGVAULT',
+  '/favorites': 'Избранное — GGVAULT',
 }
 
 function AuthOnly({ children }) {
@@ -111,6 +113,7 @@ export default function App() {
           <Route path="/faq" element={<Faq />} />
           <Route path="/contacts" element={<Contacts />} />
           <Route path="/reviews" element={<Reviews />} />
+          <Route path="/favorites" element={<Favorites />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>

@@ -205,7 +205,19 @@ export default function GamePage() {
   return (
     <div className="page game-page">
       <section className="game-hero" style={{ '--accent-a': game.accent[0], '--accent-b': game.accent[1] }}>
-        <div className="game-hero-bg" aria-hidden="true" />
+        <div
+          className="game-hero-bg"
+          aria-hidden="true"
+          style={
+            game.wallpaper
+              ? {
+                  backgroundImage: `linear-gradient(180deg, rgba(12, 8, 22, 0.5), rgba(12, 8, 22, 0.68)), url(${game.wallpaper})`,
+                  backgroundSize: 'cover',
+                  backgroundPosition: game.wallpaperFocus || 'center',
+                }
+              : undefined
+          }
+        />
         <div className="container">
           <nav className="breadcrumbs" aria-label="Хлебные крошки">
             <Link to="/">Главная</Link>
@@ -345,6 +357,9 @@ export default function GamePage() {
                           {off > 0 && <span className="pack-badge off">−{off}%</span>}
                         </span>
                       </span>
+                      {product.image && (
+                        <img src={product.image} alt="" loading="lazy" className="pack-image" />
+                      )}
                       {product.type === 'currency' ? (
                         <span className="pack-amount">
                           {product.amount.toLocaleString('ru-RU')}

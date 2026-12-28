@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import EmptyArt from '../components/EmptyArt.jsx'
 import Icon from '../components/Icon.jsx'
+import ImageDropzone from '../components/ImageDropzone.jsx'
 import LiveStatus from '../components/LiveStatus.jsx'
 import {
   actionLabels,
@@ -28,12 +29,33 @@ import {
   promoLink,
   promoPercent,
 } from '../utils/promo.js'
-import { compressScreenshot, SCREENSHOT_MAX_COUNT } from '../utils/images.js'
+import { compressScreenshot, compressWallpaper, SCREENSHOT_MAX_COUNT } from '../utils/images.js'
 
 const statusTabs = [{ id: 'all', label: 'Все' }, ...orderStatusList]
 
+// Свой жанр всегда сохраняется с заглавной буквы
+const capitalizeGenre = (value) => (value ? value.charAt(0).toUpperCase() + value.slice(1) : value)
+
 // Формы каталога: у игры обязателен первый товар — пустая карточка в каталоге не нужна
 const gameGenres = genres
+
+// Частые платформы: выбираются кнопками в любом сочетании, можно вписать свою
+const gamePlatforms = [
+  'PC',
+  'Steam',
+  'Epic Games',
+  'EA App',
+  'Ubisoft',
+  'GOG',
+  'Microsoft Store',
+  'Rockstar',
+  'PlayStation',
+  'Xbox',
+  'Nintendo Switch',
+  'Mobile',
+  'iOS',
+  'Android',
+]
 
 const emptyProductForm = {
   gameId: '',
@@ -49,11 +71,13 @@ const emptyProductForm = {
 const emptyGameForm = {
   title: '',
   emoji: '🎮',
+  wallpaper: '',
+  wallpaperFocus: '50% 50%',
   currency: '',
   genres: [gameGenres[0]],
   releaseYear: '',
   releaseStatus: 'released',
-  platform: '',
+  platforms: [],
   description: '',
   features: '',
   accentA: '#8b5cf6',
@@ -63,6 +87,19 @@ const emptyGameForm = {
   firstLabel: '',
   firstPrice: '',
 }
+
+// Фокус обрезки обоев: 9 позиций как CSS background-position
+const wallpaperFocusOptions = [
+  ['0% 0%', 'Слева сверху'],
+  ['50% 0%', 'Сверху'],
+  ['100% 0%', 'Справа сверху'],
+  ['0% 50%', 'Слева'],
+  ['50% 50%', 'По центру'],
+  ['100% 50%', 'Справа'],
+  ['0% 100%', 'Слева снизу'],
+  ['50% 100%', 'Снизу'],
+  ['100% 100%', 'Справа снизу'],
+]
 
 // Черновик формы добавления DLC в редакторе игры
 const emptyGameEditDlc = { label: '', price: '', oldPrice: '' }
@@ -102,6 +139,26 @@ const formatDbCell = (value) => {
   return String(value)
 }
 
+// Выбор фокуса обрезки обоев: сетка 3×3, активная точка — текущий фокус
+function WallpaperFocusPicker({ value, onChange }) {
+  return (
+    <div className="focus-picker" role="radiogroup" aria-label="Фокус обрезки обоев">
+      {wallpaperFocusOptions.map(([pos, label]) => (
+        <button
+          key={pos}
+          type="button"
+          role="radio"
+          aria-checked={value === pos}
+          aria-label={label}
+          title={label}
+          className={`focus-dot${value === pos ? ' active' : ''}`}
+          onClick={() => onChange(pos)}
+        />
+      ))}
+    </div>
+  )
+}
+
 export default function Admin() {
   const {
     orders,
@@ -110,6 +167,7 @@ export default function Admin() {
     manageOrder,
     pushToast,
     createGame,
+    deleteGenre,
     createProduct,
     updateGame,
     deleteGame,
@@ -173,6 +231,10 @@ export default function Admin() {
   const [gameEdit, setGameEdit] = useState(null)
   // Ввод своего жанра: можно выбрать из списка или вписать новый
   const [gameGenreDraft, setGameGenreDraft] = useState('')
+  // Результат поиска жанра по кнопке «Найти»
+  const [gameGenreFound, setGameGenreFound] = useState(null)
+  // Жанр, у которого нажали «удалить из каталога» — второй клик подтверждает
+  const [genreDeleteArm, setGenreDeleteArm] = useState(null)
   const [gameEditGenreDraft, setGameEditGenreDraft] = useState('')
   const [gameEditErrors, setGameEditErrors] = useState({})
   const [gameDeleteArm, setGameDeleteArm] = useState(null)
@@ -631,6 +693,36 @@ export default function Admin() {
     setGameErrors((prev) => ({ ...prev, [field]: undefined }))
   }
 
+  // Обои игры: выбирается файл или перетаскивается в зону, сжимается до data URL
+  const handleGameWallpaper = async (file) => {
+    if (!file) return
+    try {
+      updateGameField('wallpaper', await compressWallpaper(file))
+    } catch (error) {
+      pushToast(error.message, 'error')
+    }
+  }
+
+  const clearGameWallpaper = () => updateGameField('wallpaper', '')
+
+  const handleGameEditWallpaper = async (file) => {
+    if (!gameEdit || !file) return
+    try {
+      updateGameEditField('wallpaper', await compressWallpaper(file))
+    } catch (error) {
+      pushToast(error.message, 'error')
+    }
+  }
+
+  const toggleGamePlatform = (platform) => {
+    setGameForm((prev) => ({
+      ...prev,
+      platforms: prev.platforms.includes(platform)
+        ? prev.platforms.filter((item) => item !== platform)
+        : [...prev.platforms, platform],
+    }))
+  }
+
   const toggleGameGenre = (genre) => {
     setGameForm((prev) => ({
       ...prev,
@@ -643,15 +735,52 @@ export default function Admin() {
 
   // Свой жанр: добавляется в выбранные и дальше сохраняется в каталоге,
   // после сохранения игры появляется в общем списке жанров
-  const addGameGenre = () => {
-    const value = gameGenreDraft.trim()
+  const addGameGenre = (raw) => {
+    const value = capitalizeGenre(typeof raw === 'string' ? raw : gameGenreDraft.trim())
     if (!value) return
     setGameForm((prev) => ({
       ...prev,
       genres: prev.genres.includes(value) ? prev.genres : [...prev.genres, value],
     }))
     setGameGenreDraft('')
+    setGameGenreFound(null)
     setGameErrors((prev) => ({ ...prev, genres: undefined }))
+  }
+
+  // Поиск похожих жанров вместо слепого добавления: точное совпадение,
+  // похожие (подстрока в обе стороны) или рекомендация добавить новый.
+  // Поле после поиска очищается — результат остаётся под ним
+  const findGameGenre = () => {
+    const value = gameGenreDraft.trim()
+    setGameGenreDraft('')
+    if (!value) return
+    const q = value.toLowerCase()
+    const exact = createGenreOptions.find((genre) => genre.toLowerCase() === q)
+    const similar = exact
+      ? []
+      : createGenreOptions.filter((genre) => {
+          const g = genre.toLowerCase()
+          return g.includes(q) || q.includes(g)
+        })
+    setGameGenreFound({ value: capitalizeGenre(value), exact: exact ?? null, similar })
+  }
+
+  // Удаление жанра из каталога: убирается у всех игр. Первый клик по крестику
+  // подсвечивает подтверждение, второй — удаляет
+  const handleGenreDelete = async (genre) => {
+    if (genreDeleteArm !== genre) {
+      setGenreDeleteArm(genre)
+      return
+    }
+    setGenreDeleteArm(null)
+    setGameGenreFound(null)
+    try {
+      const data = await deleteGenre(genre)
+      setGameForm((prev) => ({ ...prev, genres: prev.genres.filter((item) => item !== genre) }))
+      pushToast(`Жанр «${genre}» удалён из каталога (затронуто игр: ${data.games})`)
+    } catch (error) {
+      pushToast(error.message, 'error')
+    }
   }
 
   const validatePrice = (value) => Number.isInteger(Number(value)) && Number(value) > 0
@@ -710,7 +839,10 @@ export default function Admin() {
   const validateGameForm = (form) => {
     const next = {}
     if (!form.title.trim()) next.title = 'Укажите название игры'
-    if (!form.currency.trim()) next.currency = 'Укажите название валюты'
+    // Название валюты нужно только играм, торгующим валютой
+    if (form.firstType === 'currency' && !form.currency.trim()) {
+      next.currency = 'Укажите название валюты'
+    }
     if (!form.genres.length) next.genres = 'Выберите хотя бы один жанр'
     if (form.releaseYear.trim()) {
       const year = Number(form.releaseYear)
@@ -742,12 +874,14 @@ export default function Admin() {
       const game = await createGame({
         title: gameForm.title.trim(),
         emoji: gameForm.emoji.trim() || '🎮',
+        wallpaper: gameForm.wallpaper,
+        wallpaperFocus: gameForm.wallpaperFocus || '50% 50%',
         currency: gameForm.currency.trim(),
         category: gameForm.genres[0],
         genres: gameForm.genres,
         ...(gameForm.releaseYear.trim() ? { releaseYear: Number(gameForm.releaseYear) } : {}),
         releaseStatus: gameForm.releaseStatus,
-        ...(gameForm.platform.trim() ? { platform: gameForm.platform.trim() } : {}),
+        ...(gameForm.platforms.length ? { platform: gameForm.platforms.join(' · ') } : {}),
         description: gameForm.description.trim(),
         features: gameForm.features
           .split('\n')
@@ -788,6 +922,8 @@ export default function Admin() {
     releaseStatus: game.releaseStatus || 'released',
     platform: game.platform || '',
     description: game.description || '',
+    wallpaper: game.wallpaper || '',
+    wallpaperFocus: game.wallpaperFocus || '50% 50%',
     features: (game.features || []).join('\n'),
     accentA: game.accent?.[0] || '#8b5cf6',
     accentB: game.accent?.[1] || '#22d3ee',
@@ -943,6 +1079,8 @@ export default function Admin() {
           .filter(Boolean),
         accentA: form.accentA,
         accentB: form.accentB,
+        wallpaper: form.wallpaper || '',
+        wallpaperFocus: form.wallpaperFocus || '50% 50%',
       })
       pushToast(`Игра «${updated.title}» сохранена`)
       setGameEdit(null)
@@ -1613,16 +1751,15 @@ export default function Admin() {
 
   // Список жанров: стандартные + уже сохранённые в каталоге (свои жанры
   // подхватываются автоматически после первого сохранения игры)
+  // Жанры — только те, что реально есть у игр каталога (удалённый жанр
+  // исчезает из списка сразу), плюс выбранные в текущей форме
   const genreExtras = new Set()
   games.forEach((game) => {
     ;(game.genres ?? []).forEach((genre) => {
-      if (genre && !gameGenres.includes(genre)) genreExtras.add(genre)
+      if (genre) genreExtras.add(genre)
     })
   })
-  const availableGenres = [
-    ...gameGenres,
-    ...[...genreExtras].sort((a, b) => a.localeCompare(b, 'ru', { sensitivity: 'base' })),
-  ]
+  const availableGenres = [...genreExtras].sort((a, b) => a.localeCompare(b, 'ru', { sensitivity: 'base' }))
   const createGenreOptions = Array.from(new Set([...availableGenres, ...gameForm.genres]))
   const editGenreOptions = gameEdit
     ? Array.from(new Set([...availableGenres, ...gameEdit.form.genres]))
@@ -3955,17 +4092,83 @@ export default function Admin() {
                       <small>Картинки нет — карточка покажет эмодзи</small>
                     </label>
 
-                    <label className={`field${gameErrors.currency ? ' has-error' : ''}`}>
-                      <span>Валюта *</span>
-                      <input
-                        value={gameForm.currency}
-                        onChange={(event) => updateGameField('currency', event.target.value)}
-                        placeholder="Золотые орлы"
+                    <div className="field">
+                      <span>Обои игры</span>
+                      <ImageDropzone
+                        value={gameForm.wallpaper}
+                        onPick={handleGameWallpaper}
+                        onClear={clearGameWallpaper}
+                        label="Загрузить обои"
+                        hint="Фон страницы игры — можно перетащить файл, сжимается автоматически"
                       />
-                      {gameErrors.currency ? (
-                        <small className="field-error">{gameErrors.currency}</small>
-                      ) : null}
+                      {gameForm.wallpaper && (
+                        <div className="focus-row">
+                          <small>Какая часть обоев важнее:</small>
+                          <WallpaperFocusPicker
+                            value={gameForm.wallpaperFocus}
+                            onChange={(pos) => updateGameField('wallpaperFocus', pos)}
+                          />
+                        </div>
+                      )}
+                    </div>
+
+                    <label className="field">
+                      <span>Тип первого товара</span>
+                      <select
+                        className="admin-select"
+                        value={gameForm.firstType}
+                        onChange={(event) => updateGameField('firstType', event.target.value)}
+                      >
+                        {productTypes.map((type) => (
+                          <option key={type.id} value={type.id}>
+                            {type.label}
+                          </option>
+                        ))}
+                      </select>
+                      <small>У игр с типом «Валюта» дополнительно указывается название и количество валюты</small>
                     </label>
+
+                    {gameForm.firstType === 'currency' ? (
+                      <>
+                        <label className={`field${gameErrors.currency ? ' has-error' : ''}`}>
+                          <span>Валюта *</span>
+                          <input
+                            value={gameForm.currency}
+                            onChange={(event) => updateGameField('currency', event.target.value)}
+                            placeholder="Золотые орлы"
+                          />
+                          {gameErrors.currency ? (
+                            <small className="field-error">{gameErrors.currency}</small>
+                          ) : null}
+                        </label>
+
+                        <label className={`field${gameErrors.firstAmount ? ' has-error' : ''}`}>
+                          <span>Количество валюты *</span>
+                          <input
+                            type="number"
+                            min="1"
+                            value={gameForm.firstAmount}
+                            onChange={(event) => updateGameField('firstAmount', event.target.value)}
+                            placeholder="1000"
+                          />
+                          {gameErrors.firstAmount ? (
+                            <small className="field-error">{gameErrors.firstAmount}</small>
+                          ) : null}
+                        </label>
+                      </>
+                    ) : (
+                      <label className={`field${gameErrors.firstLabel ? ' has-error' : ''}`}>
+                        <span>Название товара *</span>
+                        <input
+                          value={gameForm.firstLabel}
+                          onChange={(event) => updateGameField('firstLabel', event.target.value)}
+                          placeholder="Стартовый набор"
+                        />
+                        {gameErrors.firstLabel ? (
+                          <small className="field-error">{gameErrors.firstLabel}</small>
+                        ) : null}
+                      </label>
+                    )}
 
                     <div className={`field${gameErrors.genres ? ' has-error' : ''}`}>
                       <span>Жанры *</span>
@@ -3981,6 +4184,20 @@ export default function Admin() {
                               onClick={() => toggleGameGenre(genre)}
                             >
                               {genre}
+                              <span
+                                className={`genre-delete${genreDeleteArm === genre ? ' armed' : ''}`}
+                                role="button"
+                                tabIndex={0}
+                                title="Удалить жанр из каталога (у всех игр)"
+                                aria-label={`Удалить жанр ${genre} из каталога`}
+                                onClick={(event) => {
+                                  event.preventDefault()
+                                  event.stopPropagation()
+                                  handleGenreDelete(genre)
+                                }}
+                              >
+                                {genreDeleteArm === genre ? '?' : <Icon name="close" size={9} />}
+                              </span>
                             </button>
                           )
                         })}
@@ -3988,26 +4205,63 @@ export default function Admin() {
                       <div className="admin-genre-custom">
                         <input
                           value={gameGenreDraft}
-                          onChange={(event) => setGameGenreDraft(event.target.value)}
+                          onChange={(event) => {
+                            setGameGenreDraft(event.target.value)
+                            setGameGenreFound(null)
+                          }}
                           onKeyDown={(event) => {
                             if (event.key === 'Enter') {
                               event.preventDefault()
-                              addGameGenre()
+                              findGameGenre()
                             }
                           }}
-                          placeholder="Свой жанр — впишите и нажмите «Добавить»"
+                          placeholder="Свой жанр — впишите и нажмите «Найти»"
                           maxLength={40}
                           aria-label="Свой жанр"
                         />
                         <button
                           type="button"
                           className="btn btn-ghost btn-sm"
-                          onClick={addGameGenre}
+                          onClick={findGameGenre}
                           disabled={!gameGenreDraft.trim()}
                         >
-                          Добавить
+                          Найти
                         </button>
                       </div>
+                      {gameGenreFound && (
+                        <div className="admin-genre-found">
+                          {gameGenreFound.exact ? (
+                            <small>
+                              У вас уже есть жанр «{gameGenreFound.exact}» — выберите его кнопкой выше
+                            </small>
+                          ) : gameGenreFound.similar.length ? (
+                            <>
+                              <small>Похожие жанры:</small>
+                              {gameGenreFound.similar.map((genre) => (
+                                <button
+                                  key={genre}
+                                  type="button"
+                                  className="admin-genre-option"
+                                  onClick={() => toggleGameGenre(genre)}
+                                >
+                                  {genre}
+                                </button>
+                              ))}
+                            </>
+                          ) : (
+                            <>
+                              <small>Похожего жанра нет — рекомендуем добавить</small>
+                              <button
+                                type="button"
+                                className="btn btn-ghost btn-sm"
+                                onClick={() => addGameGenre(gameGenreFound.value)}
+                              >
+                                Добавить «{gameGenreFound.value}»
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      )}
                       {gameErrors.genres ? (
                         <small className="field-error">{gameErrors.genres}</small>
                       ) : (
@@ -4044,14 +4298,26 @@ export default function Admin() {
                       <small>У предзаказа на карточках и странице будет бейдж «Предзаказ»</small>
                     </label>
 
-                    <label className="field">
+                    <div className="field">
                       <span>Платформы</span>
-                      <input
-                        value={gameForm.platform}
-                        onChange={(event) => updateGameField('platform', event.target.value)}
-                        placeholder="PC · PlayStation · Xbox"
-                      />
-                    </label>
+                      <div className="admin-genre-options" role="group" aria-label="Платформы игры">
+                        {gamePlatforms.map((platform) => {
+                          const active = gameForm.platforms.includes(platform)
+                          return (
+                            <button
+                              key={platform}
+                              type="button"
+                              aria-pressed={active}
+                              className={`admin-genre-option${active ? ' active' : ''}`}
+                              onClick={() => toggleGamePlatform(platform)}
+                            >
+                              {platform}
+                            </button>
+                          )
+                        })}
+                      </div>
+                      <small>Можно выбрать несколько — на странице игры они перечислятся через точку</small>
+                    </div>
 
                     <label className="field">
                       <span>Описание</span>
@@ -4091,49 +4357,6 @@ export default function Admin() {
                         />
                       </div>
                     </div>
-
-                    <label className="field">
-                      <span>Тип первого товара</span>
-                      <select
-                        className="admin-select"
-                        value={gameForm.firstType}
-                        onChange={(event) => updateGameField('firstType', event.target.value)}
-                      >
-                        {productTypes.map((type) => (
-                          <option key={type.id} value={type.id}>
-                            {type.label}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-
-                    {gameForm.firstType === 'currency' ? (
-                      <label className={`field${gameErrors.firstAmount ? ' has-error' : ''}`}>
-                        <span>Количество валюты *</span>
-                        <input
-                          type="number"
-                          min="1"
-                          value={gameForm.firstAmount}
-                          onChange={(event) => updateGameField('firstAmount', event.target.value)}
-                          placeholder="1000"
-                        />
-                        {gameErrors.firstAmount ? (
-                          <small className="field-error">{gameErrors.firstAmount}</small>
-                        ) : null}
-                      </label>
-                    ) : (
-                      <label className={`field${gameErrors.firstLabel ? ' has-error' : ''}`}>
-                        <span>Название товара *</span>
-                        <input
-                          value={gameForm.firstLabel}
-                          onChange={(event) => updateGameField('firstLabel', event.target.value)}
-                          placeholder="Стартовый набор"
-                        />
-                        {gameErrors.firstLabel ? (
-                          <small className="field-error">{gameErrors.firstLabel}</small>
-                        ) : null}
-                      </label>
-                    )}
 
                     <label className={`field${gameErrors.firstPrice ? ' has-error' : ''}`}>
                       <span>Цена первого товара, ₽ *</span>
@@ -4348,6 +4571,26 @@ export default function Admin() {
                     onChange={(event) => updateGameEditField('features', event.target.value)}
                   />
                 </label>
+
+                <div className="field promo-label-wide">
+                  <span>Обои игры</span>
+                  <ImageDropzone
+                    value={gameEdit.form.wallpaper}
+                    onPick={handleGameEditWallpaper}
+                    onClear={() => updateGameEditField('wallpaper', '')}
+                    label="Загрузить обои"
+                    hint="Фон страницы игры — можно перетащить файл, сжимается автоматически"
+                  />
+                  {gameEdit.form.wallpaper && (
+                    <div className="focus-row">
+                      <small>Какая часть обоев важнее:</small>
+                      <WallpaperFocusPicker
+                        value={gameEdit.form.wallpaperFocus}
+                        onChange={(pos) => updateGameEditField('wallpaperFocus', pos)}
+                      />
+                    </div>
+                  )}
+                </div>
               </div>
 
               <div className="field promo-label-wide admin-dlc-section">

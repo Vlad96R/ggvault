@@ -1487,6 +1487,266 @@ html[data-theme='light'] .preorder-note {
   transform: scale(1.08);
 }
 
+/* Кнопка «избранное» на обложке карточки — правый верхний угол */
+.game-fav {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid var(--violet);
+  background: rgba(20, 20, 30, 0.55);
+  color: #fff;
+  cursor: var(--cursor-pointer);
+  transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+  backdrop-filter: blur(4px);
+}
+
+.game-fav:hover {
+  transform: scale(1.08);
+  border-color: #7c3aed;
+}
+
+.game-fav.active {
+  background: var(--violet);
+  color: #fff;
+}
+
+.game-fav.active .icon {
+  fill: currentColor;
+}
+
+/* Пустой результат фильтра отзывов по звёздам */
+.reviews-empty {
+  grid-column: 1 / -1;
+  opacity: 0.75;
+}
+
+/* Превью обоев игры в админке */
+.admin-wallpaper-preview {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.admin-wallpaper-preview img {
+  max-width: 220px;
+  max-height: 90px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  object-fit: cover;
+}
+
+/* Результат поиска жанра по кнопке «Найти» */
+.admin-genre-found {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.admin-genre-found small {
+  opacity: 0.8;
+}
+
+.admin-genre-found .admin-genre-option {
+  font-size: 12px;
+  padding: 3px 9px;
+}
+
+/* Изображение карточки товара в списке пакетов */
+.pack-image {
+  width: 100%;
+  height: 92px;
+  object-fit: cover;
+  border-radius: 8px;
+  margin-top: 8px;
+}
+
+/* Зона загрузки картинки (drag & drop или клик) */
+.image-dropzone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 18px 12px;
+  border-radius: 12px;
+  border: 1px dashed var(--border-strong, rgba(255, 255, 255, 0.2));
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--muted-strong, #9aa0b4);
+  cursor: var(--cursor-pointer);
+  transition: border-color 0.18s ease, background 0.18s ease, color 0.18s ease;
+}
+
+.image-dropzone:hover,
+.image-dropzone.drag-over {
+  border-color: var(--violet, #8b5cf6);
+  background: rgba(139, 92, 246, 0.08);
+  color: #fff;
+}
+
+.image-dropzone.drag-over {
+  border-style: solid;
+  transform: scale(1.01);
+}
+
+.image-dropzone span {
+  font-weight: 600;
+}
+
+.image-dropzone small {
+  opacity: 0.7;
+}
+
+.image-dropzone-preview {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.image-dropzone-preview img {
+  max-width: 220px;
+  max-height: 90px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  object-fit: cover;
+}
+
+.image-dropzone-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* Выбор фокуса обрезки обоев — сетка 3×3 */
+.focus-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.focus-picker {
+  display: grid;
+  grid-template-columns: repeat(3, 18px);
+  grid-template-rows: repeat(3, 18px);
+  gap: 3px;
+  padding: 4px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+}
+
+.focus-dot {
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.18);
+  cursor: var(--cursor-pointer);
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.focus-dot:hover {
+  background: rgba(139, 92, 246, 0.5);
+}
+
+.focus-dot.active {
+  background: var(--violet, #8b5cf6);
+  transform: scale(1.15);
+}
+
+/* Кнопка удаления жанра из каталога на чипе жанра в админке */
+.admin-genre-option .genre-delete {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: #ef4444;
+  color: #fff;
+  cursor: var(--cursor-pointer);
+  opacity: 0.75;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.admin-genre-option:hover .genre-delete {
+  opacity: 1;
+}
+
+.admin-genre-option .genre-delete:hover {
+  transform: scale(1.15);
+}
+
+.admin-genre-option .genre-delete.armed {
+  opacity: 1;
+  background: #dc2626;
+  font-weight: 700;
+}
+
+/* Кликабельные звёзды фильтра отзывов */
+.star-filter {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.star-filter-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  border: none;
+  background: none;
+  cursor: var(--cursor-pointer);
+  color: #9aa0b4;
+  transition: transform 0.15s ease, color 0.15s ease;
+}
+
+.star-filter-btn .icon {
+  fill: none;
+}
+
+.star-filter-btn.filled {
+  color: #f5b301;
+}
+
+.star-filter-btn.filled .icon {
+  fill: currentColor;
+}
+
+.star-filter-btn:hover {
+  transform: scale(1.2);
+}
+
+.star-filter-btn.active {
+  color: #f5b301;
+  transform: scale(1.1);
+}
+
+.star-filter-btn.active .icon {
+  fill: currentColor;
+}
+
+.star-filter-reset {
+  margin-left: 10px;
+  border: none;
+  background: none;
+  color: var(--violet, #8b5cf6);
+  cursor: var(--cursor-pointer);
+  font-size: 13px;
+  text-decoration: underline;
+}
+
 /* ============ Steps ============ */
 .steps {
   display: grid;
@@ -5757,22 +6017,83 @@ html[data-theme='light'] .totp-url {
   align-items: center;
   gap: 10px;
   padding: 8px;
+  padding-right: 14px;
   border-radius: 12px;
-  border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.04);
-  color: inherit;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: #23212c;
+  color: #f5f4f8;
   text-decoration: none;
-  transition: border-color 0.18s ease, transform 0.18s ease;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  transition:
+    border-color 0.35s ease,
+    box-shadow 0.35s ease;
+}
+
+/* Градиентная заливка, уходящая вправо */
+.finder-game::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    90deg,
+    rgba(139, 92, 246, 0.28) 0%,
+    rgba(168, 85, 247, 0.16) 55%,
+    rgba(249, 115, 22, 0.12) 100%
+  );
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
 }
 
 .finder-game:hover {
-  border-color: rgba(139, 92, 246, 0.55);
-  transform: translateX(2px);
+  border-color: rgba(168, 85, 247, 0.45);
+  box-shadow: 0 8px 24px rgba(17, 12, 28, 0.4);
+  transform: none;
 }
 
+.finder-game:hover::before {
+  transform: scaleX(1);
+}
+
+.finder-game:hover .finder-game-cover img,
+.finder-game:hover .finder-game-emoji,
+.finder-game:hover .finder-game-fallback {
+  transform: scale(1.04);
+}
+
+/* Стрелка — круглая кнопка справа, появляется в конце прохода градиента */
 .finder-game > .icon {
   flex-shrink: 0;
-  color: var(--muted);
+  width: 17px;
+  height: 17px;
+  margin-left: auto;
+  padding: 8px;
+  box-sizing: content-box;
+  border-radius: 999px;
+  display: block;
+  color: #f5f4f8;
+  background: rgba(168, 85, 247, 0.22);
+  border: 1px solid rgba(192, 132, 252, 0.45);
+  box-shadow: 0 0 18px rgba(168, 85, 247, 0.35);
+  opacity: 0;
+  transform: translateX(-14px) scale(0.85);
+  /* Стрелка уходит сразу при снятии курсора */
+  transition:
+    opacity 0.18s ease,
+    transform 0.22s ease;
+}
+
+.finder-game:hover > .icon {
+  opacity: 1;
+  transform: translateX(0) scale(1);
+  /* Задержка 0.28s — стрелка появляется как раз в конце прохода градиента */
+  transition:
+    opacity 0.24s ease 0.28s,
+    transform 0.32s cubic-bezier(0.22, 1, 0.36, 1) 0.28s;
 }
 
 .finder-game-cover {
@@ -5949,6 +6270,15 @@ html[data-theme='light'] .finder-panel-head {
 
 html[data-theme='light'] .finder-game {
   background: rgba(15, 23, 42, 0.04);
+  color: #1e1b2e;
+  border-color: rgba(29, 25, 48, 0.1);
+}
+
+html[data-theme='light'] .finder-game > .icon {
+  color: #1e1b2e;
+  background: rgba(168, 85, 247, 0.16);
+  border-color: rgba(168, 85, 247, 0.35);
+  box-shadow: 0 0 14px rgba(168, 85, 247, 0.22);
 }
 
 html[data-theme='light'] .finder-form textarea,
@@ -7120,6 +7450,7 @@ html[data-theme='light'] .finder-log::-webkit-scrollbar-thumb {
 }
 
 .admin-genre-option {
+  position: relative;
   padding: 6px 11px;
   border-radius: 999px;
   border: 1px solid var(--border-strong);
