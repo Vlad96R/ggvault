@@ -2075,7 +2075,7 @@ export default function Admin() {
     { id: 'assortment', label: 'Ассортимент', icon: 'cart' },
     {
       id: 'promos',
-      label: 'Промокоды',
+      label: 'Скидки и промокоды',
       icon: 'bolt',
       badge: Object.keys(promos).length,
     },
@@ -2092,12 +2092,18 @@ export default function Admin() {
   const keysTab = adminTabs.find((tab) => tab.id === 'keys')
   const gamesTab = adminTabs.find((tab) => tab.id === 'games')
   const assortmentTab = adminTabs.find((tab) => tab.id === 'assortment')
+  const promosTab = adminTabs.find((tab) => tab.id === 'promos')
   const ordersTab = adminTabs.find((tab) => tab.id === 'orders')
   const visibleTabs = isAdmin
     ? adminTabs
     : isBooster
       ? [{ id: 'orders', label: 'Прокачка', icon: 'fire' }, gamesTab, assortmentTab, keysTab]
-      : [{ ...ordersTab, label: 'Заказы', icon: 'clock' }, gamesTab, assortmentTab]
+      : [
+          { ...ordersTab, label: 'Заказы', icon: 'clock' },
+          gamesTab,
+          assortmentTab,
+          promosTab,
+        ]
   const hasTabs = visibleTabs.length > 0
 
   // Вкладка из URL может быть недоступна этой роли (например ?tab=promos
@@ -3370,120 +3376,7 @@ export default function Admin() {
                 )}
               </form>
 
-              <form
-                className="admin-catalog-form countdown-admin-form"
-                onSubmit={(event) => {
-                  event.preventDefault()
-                  applyGameDiscount(discountGameId, Math.max(0, Math.min(70, Number(discountPercent) || 0)))
-                }}
-                noValidate
-              >
-                <h3>Скидки на игры</h3>
-                <p className="muted">
-                  Скидка уценивает все товары игры — базовая цена показывается зачёркнутой
-                </p>
-                <div className="ai-game-generate">
-                  <input
-                    value={discountAiPrompt}
-                    onChange={(event) => setDiscountAiPrompt(event.target.value)}
-                    placeholder="Опишите акцию, например: новогодняя скидка на Cyberpunk"
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter') {
-                        event.preventDefault()
-                        requestDiscountSuggestion()
-                      }
-                    }}
-                  />
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    onClick={requestDiscountSuggestion}
-                    disabled={discountAiBusy}
-                  >
-                    {discountAiBusy ? 'Придумываем…' : 'Предложить нейросетью'}
-                  </button>
-                </div>
-                {discountSuggestion && (
-                  <div className="discount-suggestion">
-                    <b>
-                      {discountSuggestion.emoji} {discountSuggestion.title} — −
-                      {discountSuggestion.percent}%
-                    </b>
-                    {discountSuggestion.comment && <p className="muted">{discountSuggestion.comment}</p>}
-                    <div className="admin-chat-actions">
-                      <button
-                        type="button"
-                        className="btn btn-primary btn-sm"
-                        onClick={() =>
-                          applyGameDiscount(discountSuggestion.gameId, discountSuggestion.percent)
-                        }
-                        disabled={discountBusy}
-                      >
-                        Применить
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm"
-                        onClick={() => setDiscountSuggestion(null)}
-                        disabled={discountBusy}
-                      >
-                        Отмена
-                      </button>
-                    </div>
-                  </div>
-                )}
-                <div className="ai-game-delete">
-                  <label className="field">
-                    <span>Игра</span>
-                    <select
-                      className="admin-select"
-                      value={discountGameId}
-                      onChange={(event) => setDiscountGameId(event.target.value)}
-                    >
-                      <option value="">— выберите игру —</option>
-                      {games.map((game) => (
-                        <option key={game.id} value={game.id}>
-                          {game.emoji} {game.title}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="field">
-                    <span>Скидка, %</span>
-                    <input
-                      type="number"
-                      min="0"
-                      max="70"
-                      value={discountPercent}
-                      onChange={(event) => setDiscountPercent(event.target.value)}
-                      placeholder="30"
-                    />
-                  </label>
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-sm"
-                    onClick={() =>
-                      applyGameDiscount(
-                        discountGameId,
-                        Math.max(0, Math.min(70, Number(discountPercent) || 0)),
-                      )
-                    }
-                    disabled={discountBusy || !discountGameId}
-                  >
-                    Поставить скидку
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    onClick={() => applyGameDiscount(discountGameId, 0)}
-                    disabled={discountBusy || !discountGameId}
-                  >
-                    Убрать скидку
-                  </button>
-                </div>
-              </form>
-
-              <div className="admin-catalog-form admin-entity-list">
+<div className="admin-catalog-form admin-entity-list">
                 <div className="admin-entity-head">
                   <h3>Игры в каталоге ({games.length})</h3>
                     <input
@@ -3752,7 +3645,7 @@ export default function Admin() {
             </section>
           )}
 
-          {isAdmin && activeTab === 'promos' && (
+          {isSupportRole(user.role) && activeTab === 'promos' && (
             <section
               className="panel admin-catalog-panel admin-tab-panel"
               id="admin-panel-promos"
@@ -3761,15 +3654,129 @@ export default function Admin() {
             >
               <div className="panel-head compact">
                 <div>
-                  <h2>Промокоды</h2>
+                  <h2>Скидки и промокоды</h2>
                   <p className="muted">
-                    Скидка, минимальная сумма, срок действия и ссылка, по которой промокод
-                    активируется сразу
+                    Скидки уценивают товары игры, промокоды — сумму заказа; для промокодов
+                    задаётся минимальная сумма, срок и ссылка активации
                   </p>
                 </div>
-                <span className="step-chip">Admin</span>
+                <span className="step-chip">{staffRoles[user.role]}</span>
               </div>
 
+              <form
+                className="admin-catalog-form countdown-admin-form"
+                onSubmit={(event) => {
+                  event.preventDefault()
+                  applyGameDiscount(discountGameId, Math.max(0, Math.min(70, Number(discountPercent) || 0)))
+                }}
+                noValidate
+              >
+                <h3>Скидки на игры</h3>
+                <p className="muted">
+                  Скидка уценивает все товары игры — базовая цена показывается зачёркнутой
+                </p>
+                <div className="ai-game-generate">
+                  <input
+                    value={discountAiPrompt}
+                    onChange={(event) => setDiscountAiPrompt(event.target.value)}
+                    placeholder="Опишите акцию, например: новогодняя скидка на Cyberpunk"
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') {
+                        event.preventDefault()
+                        requestDiscountSuggestion()
+                      }
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={requestDiscountSuggestion}
+                    disabled={discountAiBusy}
+                  >
+                    {discountAiBusy ? 'Придумываем…' : 'Предложить нейросетью'}
+                  </button>
+                </div>
+                {discountSuggestion && (
+                  <div className="discount-suggestion">
+                    <b>
+                      {discountSuggestion.emoji} {discountSuggestion.title} — −
+                      {discountSuggestion.percent}%
+                    </b>
+                    {discountSuggestion.comment && <p className="muted">{discountSuggestion.comment}</p>}
+                    <div className="admin-chat-actions">
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        onClick={() =>
+                          applyGameDiscount(discountSuggestion.gameId, discountSuggestion.percent)
+                        }
+                        disabled={discountBusy}
+                      >
+                        Применить
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => setDiscountSuggestion(null)}
+                        disabled={discountBusy}
+                      >
+                        Отмена
+                      </button>
+                    </div>
+                  </div>
+                )}
+                <div className="ai-game-delete">
+                  <label className="field">
+                    <span>Игра</span>
+                    <select
+                      className="admin-select"
+                      value={discountGameId}
+                      onChange={(event) => setDiscountGameId(event.target.value)}
+                    >
+                      <option value="">— выберите игру —</option>
+                      {games.map((game) => (
+                        <option key={game.id} value={game.id}>
+                          {game.emoji} {game.title}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="field">
+                    <span>Скидка, %</span>
+                    <input
+                      type="number"
+                      min="0"
+                      max="70"
+                      value={discountPercent}
+                      onChange={(event) => setDiscountPercent(event.target.value)}
+                      placeholder="30"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={() =>
+                      applyGameDiscount(
+                        discountGameId,
+                        Math.max(0, Math.min(70, Number(discountPercent) || 0)),
+                      )
+                    }
+                    disabled={discountBusy || !discountGameId}
+                  >
+                    Поставить скидку
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => applyGameDiscount(discountGameId, 0)}
+                    disabled={discountBusy || !discountGameId}
+                  >
+                    Убрать скидку
+                  </button>
+                </div>
+              </form>
+
+              {isAdmin && (
               <div className="admin-catalog-grid">
                 <form className="admin-catalog-form" onSubmit={submitPromo} noValidate>
                   <h3>Новый промокод</h3>
@@ -3948,6 +3955,7 @@ export default function Admin() {
                   </p>
                 </div>
               </div>
+              )}
             </section>
           )}
 
