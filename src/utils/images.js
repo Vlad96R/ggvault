@@ -58,3 +58,24 @@ export async function compressScreenshot(file, { targetBytes = TARGET_BYTES } = 
   }
   throw new Error('Скриншот слишком большой — выберите файл поменьше')
 }
+
+// Обои игры: картинка шире и качественнее скриншота — ужимаем мягче
+const WALLPAPER_STEPS = [
+  [1920, 0.72],
+  [1920, 0.55],
+  [1600, 0.55],
+  [1280, 0.5],
+]
+
+export async function compressWallpaper(file, { targetBytes = 450 * 1024 } = {}) {
+  if (file.type && !file.type.startsWith('image/')) {
+    throw new Error('Можно прикреплять только изображения')
+  }
+  const image = await readImage(file)
+  let last = ''
+  for (const [maxEdge, quality] of WALLPAPER_STEPS) {
+    last = drawToDataUrl(image, maxEdge, quality)
+    if (dataUrlBytes(last) <= targetBytes) return last
+  }
+  throw new Error('Обои слишком большие — выберите файл поменьше')
+}

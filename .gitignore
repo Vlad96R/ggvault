@@ -42,4 +42,5 @@ blob-report/
 .zcode/
 
 # Local demo credentials
+.env
 CREDENTIALS.md

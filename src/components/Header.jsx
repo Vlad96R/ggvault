@@ -106,16 +106,26 @@ export default function Header() {
             <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={18} />
           </button>
           {!isStaff && (
-            <button
-              type="button"
-              className="cart-btn"
-              onClick={openCart}
-              aria-label={cartCount > 0 ? `Корзина, товаров: ${cartCount}` : 'Корзина'}
-            >
-              <Icon name="cart" size={20} />
-              <span className="cart-btn-label">Корзина</span>
-              {cartCount > 0 && <span className="cart-badge">{cartCount}</span>}
-            </button>
+            <>
+              <button
+                type="button"
+                className="cart-btn"
+                onClick={openCart}
+                aria-label={cartCount > 0 ? `Корзина, товаров: ${cartCount}` : 'Корзина'}
+              >
+                <Icon name="cart" size={20} />
+                <span className="cart-btn-label">Корзина</span>
+                {cartCount > 0 && <span className="cart-badge">{cartCount}</span>}
+              </button>
+              <Link
+                to="/favorites"
+                className="icon-btn"
+                aria-label="Избранное"
+                title="Избранное"
+              >
+                <Icon name="heart" size={18} />
+              </Link>
+            </>
           )}
           <button
             type="button"

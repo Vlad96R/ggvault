@@ -91,13 +91,29 @@ export default function Home() {
     navigate(value ? `/catalog?q=${encodeURIComponent(value)}` : '/catalog')
   }
 
+  // navigator.clipboard есть только в защищённом контексте (https/localhost),
+  // во встроенном браузере и на http он недоступен — fallback через execCommand
   const copyPromo = async () => {
+    const text = 'GG10'
+    let copied = false
     try {
-      await navigator.clipboard.writeText('GG10')
-      pushToast('Промокод GG10 скопирован')
+      await navigator.clipboard.writeText(text)
+      copied = true
     } catch {
-      pushToast('Промокод: GG10', 'success')
+      const textarea = document.createElement('textarea')
+      textarea.value = text
+      textarea.style.position = 'fixed'
+      textarea.style.opacity = '0'
+      document.body.appendChild(textarea)
+      textarea.select()
+      try {
+        copied = document.execCommand('copy')
+      } catch {
+        copied = false
+      }
+      textarea.remove()
     }
+    pushToast(copied ? 'Промокод GG10 скопирован' : 'Промокод: GG10 — скопируйте вручную', 'success')
   }
 
   return (

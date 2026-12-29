@@ -27,21 +27,31 @@ const reviewSortIcons = {
 
 export default function Reviews() {
   const [reviewSort, setReviewSort] = useState('new')
+  const [ratingFilter, setRatingFilter] = useState(null)
+  // Звезда под курсором — для подсветки ряда до неё
+  const [hoveredStar, setHoveredStar] = useState(null)
   const {
     reviews: liveReviews,
     refreshReviews,
   } = useStore()
 
-  // Сортировку считает сервер: при смене варианта перечитываем ленту.
-  // Демо-отзывы добирают витрину, пока реальных отзывов мало, и всегда идут
-  // после них — серверный порядок сохраняется.
+  // Сортировку и фильтр по звёздам считает сервер: при смене варианта
+  // перечитываем ленту. Демо-отзывы добирают витрину, пока реальных отзывов
+  // мало, и всегда идут после них — серверный порядок сохраняется.
   const changeReviewSort = (nextSort) => {
     if (nextSort === reviewSort) return
     setReviewSort(nextSort)
-    refreshReviews(nextSort).catch(() => {})
+    refreshReviews(nextSort, ratingFilter).catch(() => {})
+  }
+
+  const changeRatingFilter = (nextRating) => {
+    if (nextRating === ratingFilter) return
+    setRatingFilter(nextRating)
+    refreshReviews(reviewSort, nextRating).catch(() => {})
   }
 
   const showcaseReviews = useMemo(() => {
+    const demo = ratingFilter ? demoReviews.filter((review) => review.rating === ratingFilter) : demoReviews
     const merged = [
       ...liveReviews.map((review) => ({
         key: `live-${review.id}`,
@@ -52,10 +62,10 @@ export default function Reviews() {
         text: review.text,
         live: true,
       })),
-      ...demoReviews.map((review) => ({ ...review, key: review.name })),
+      ...demo.map((review) => ({ ...review, key: review.name })),
     ]
     return merged.slice(0, MAX_REVIEWS)
-  }, [liveReviews])
+  }, [liveReviews, ratingFilter])
 
   return (
     <div className="page">
@@ -93,23 +103,61 @@ export default function Reviews() {
               ))}
             </div>
           </div>
+          <div className="reviews-toolbar">
+            <span className="reviews-toolbar-label">Оценка</span>
+            <div
+              className="star-filter"
+              role="radiogroup"
+              aria-label="Фильтр по оценке"
+              onMouseLeave={() => setHoveredStar(null)}
+            >
+              {[1, 2, 3, 4, 5].map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="radio"
+                  aria-checked={ratingFilter === value}
+                  aria-label={`Отзывы с оценкой ${value} из 5`}
+                  title={value === ratingFilter ? `Убрать фильтр: оценка ${value}` : `Отзывы с оценкой ${value}`}
+                  className={`star-filter-btn${(hoveredStar ?? ratingFilter ?? 0) >= value ? ' filled' : ''}${
+                    ratingFilter === value ? ' active' : ''
+                  }`}
+                  onMouseEnter={() => setHoveredStar(value)}
+                  onClick={() => changeRatingFilter(ratingFilter === value ? null : value)}
+                >
+                  <Icon name="star" size={22} />
+                </button>
+              ))}
+              {ratingFilter && (
+                <button type="button" className="star-filter-reset" onClick={() => changeRatingFilter(null)}>
+                  Сбросить
+                </button>
+              )}
+            </div>
+          </div>
           <div className="reviews-grid">
-            {showcaseReviews.map((review) => (
-              <article className="review-card" key={review.key}>
-                <div className="review-head">
-                  <span className="review-avatar">{review.name.charAt(0)}</span>
-                  <div>
-                    <b>{review.name}</b>
-                    <span>{review.game} · {review.date}</span>
+            {showcaseReviews.length ? (
+              showcaseReviews.map((review) => (
+                <article className="review-card" key={review.key}>
+                  <div className="review-head">
+                    <span className="review-avatar">{review.name.charAt(0)}</span>
+                    <div>
+                      <b>{review.name}</b>
+                      <span>{review.game} · {review.date}</span>
+                    </div>
+                    <Stars value={review.rating} size={12} className="review-stars" />
                   </div>
-                  <Stars value={review.rating} size={12} className="review-stars" />
-                </div>
-                <p>«{review.text}»</p>
-                <span className="review-verified">
-                  <Icon name="check" size={13} /> Проверенная покупка
-                </span>
-              </article>
-            ))}
+                  <p>«{review.text}»</p>
+                  <span className="review-verified">
+                    <Icon name="check" size={13} /> Проверенная покупка
+                  </span>
+                </article>
+              ))
+            ) : (
+              <p className="reviews-empty">
+                Отзывов с такой оценкой пока нет — выберите другую звёздность.
+              </p>
+            )}
           </div>
         </div>
       </section>

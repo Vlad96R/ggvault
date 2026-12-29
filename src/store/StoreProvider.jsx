@@ -59,8 +59,17 @@ const describeError = (data, status) => {
   return 'Не удалось выполнить запрос, попробуйте ещё раз'
 }
 
-const request = async (path, { method = 'GET', body } = {}) => {
+// Обычным запросам хватает 15 секунд; запрос к нейросети ждёт внешний API,
+// поэтому для него таймаут длиннее.
+const DEFAULT_TIMEOUT_MS = 15_000
+const AI_TIMEOUT_MS = 60_000
+
+const request = async (path, { method = 'GET', body, timeoutMs = DEFAULT_TIMEOUT_MS } = {}) => {
   const token = readStorage('ggvault.token', null)
+  // Зависший прокси не отвечает вообще (например, бэкенд не запущен) —
+  // прерываем fetch по таймауту, иначе промис не резолвится никогда.
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), timeoutMs)
   let response
   try {
     response = await fetch(`/api${path}`, {
@@ -70,11 +79,14 @@ const request = async (path, { method = 'GET', body } = {}) => {
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,
+      signal: controller.signal,
     })
   } catch {
     const error = new Error('Нет связи с сервером — проверьте, запущен ли бэкенд')
     error.status = 0
     throw error
+  } finally {
+    clearTimeout(timeout)
   }
   const data = await response.json().catch(() => ({}))
   if (!response.ok) {
@@ -89,6 +101,8 @@ const request = async (path, { method = 'GET', body } = {}) => {
 
 export function StoreProvider({ children }) {
   const [cart, setCart] = useState(() => readStorage('ggvault.cart', []))
+  // Избранные игры: id из каталога, хранятся локально в localStorage
+  const [favorites, setFavorites] = useState(() => readStorage('ggvault.favorites', []))
   const [orders, setOrders] = useState([])
   // Избранные игры: список id с сервера, доступны только авторизованному
   const [favorites, setFavorites] = useState([])
@@ -137,6 +151,7 @@ export function StoreProvider({ children }) {
   useEffect(() => writeStorage('ggvault.promo', appliedPromo), [appliedPromo])
   useEffect(() => writeStorage('ggvault.user', user), [user])
   useEffect(() => writeStorage('ggvault.theme', theme), [theme])
+  useEffect(() => writeStorage('ggvault.favorites', favorites), [favorites])
   useEffect(() => {
     document.documentElement.dataset.theme = theme
   }, [theme])
@@ -177,8 +192,10 @@ export function StoreProvider({ children }) {
   // Отзывы покупателей читаем с сервера: на главной показываются реальные,
   // а статичные из сборки остаются запасным вариантом. Сортировку считает
   // сервер — так в ленту попадают лучшие из всей базы, а не из последних 12.
-  const syncReviews = useCallback(async (sort = 'new') => {
-    const data = await request(`/reviews?sort=${encodeURIComponent(sort)}`)
+  const syncReviews = useCallback(async (sort = 'new', rating = null) => {
+    const params = new URLSearchParams({ sort })
+    if (rating) params.set('rating', String(rating))
+    const data = await request(`/reviews?${params}`)
     setReviews(data.reviews)
     setReviewsTotal(data.total ?? data.reviews.length)
     return data.reviews
@@ -253,6 +270,7 @@ export function StoreProvider({ children }) {
     return request('/chat/ask', {
       method: 'POST',
       body: { text, orderCode, history: history.slice(-10) },
+      timeoutMs: AI_TIMEOUT_MS,
     })
   }, [])
 
@@ -707,6 +725,26 @@ export function StoreProvider({ children }) {
     return data.game
   }, [syncCatalog])
 
+  // Удаление жанра из каталога: убирается у всех игр. Каталог перечитывается,
+  // а жанр сразу убирается и из локального состояния — список жанров в админке
+  // обновляется даже если перечитать каталог не удалось
+  const deleteGenre = useCallback(async (genre) => {
+    const data = await request(`/genres/${encodeURIComponent(genre)}`, { method: 'DELETE' })
+    setGames((prev) =>
+      prev.map((game) => {
+        const genres = (game.genres ?? []).filter((item) => item !== genre)
+        if (genres.length === (game.genres ?? []).length && game.category !== genre) return game
+        return {
+          ...game,
+          genres,
+          category: game.category === genre ? (genres[0] ?? '') : game.category,
+        }
+      })
+    )
+    await syncCatalog().catch(() => {})
+    return data
+  }, [syncCatalog])
+
   const createProduct = useCallback(async (gameId, payload) => {
     const data = await request(`/games/${gameId}/products`, { method: 'POST', body: payload })
     // новый товар сразу попадает на страницу игры
@@ -932,7 +970,9 @@ export function StoreProvider({ children }) {
 
   // Капча для форм входа и регистрации: вопрос и одноразовый id
   const fetchCaptcha = useCallback(async () => {
-    return request('/captcha')
+    // Капча — лёгкий запрос: короткий таймаут, чтобы форма не ждала мёртвый
+    // прокси 15 секунд, а быстро показала «сервер не отвечает»
+    return request('/captcha', { timeoutMs: 5000 })
   }, [])
 
   const verifyEmail = useCallback(async ({ code }) => {
@@ -1023,6 +1063,13 @@ export function StoreProvider({ children }) {
     setChatUnread((value) => value + 1)
   }, [])
 
+  // Переключение игры в избранном: клик по сердечку на карточке
+  const toggleFavorite = useCallback((id) => {
+    setFavorites((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    )
+  }, [])
+
   const value = {
     cart,
     cartCount,
@@ -1043,6 +1090,8 @@ export function StoreProvider({ children }) {
     logout,
     theme,
     toggleTheme,
+    favorites,
+    toggleFavorite,
     addToCart,
     changeQty,
     removeItem,
@@ -1070,6 +1119,7 @@ export function StoreProvider({ children }) {
     submitReview,
     manageOrder,
     createGame,
+    deleteGenre,
     createProduct,
     updateGame,
     deleteGame,

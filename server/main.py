@@ -69,6 +69,13 @@ from .security import (
     verify_password,
 )
 
+# Переменные окружения из .env в корне проекта (файл в git не входит).
+# python-dotenv ставится вместе с uvicorn[standard]; значения из окружения
+# имеют приоритет, поэтому прод-настройки .env не перебивает.
+from dotenv import load_dotenv
+
+load_dotenv()
+
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
@@ -362,6 +369,8 @@ def product_to_dict(product: Product) -> dict[str, Any]:
         result["oldPrice"] = product.old_price
     if product.popular:
         result["popular"] = True
+    if product.image:
+        result["image"] = product.image
     if product.paused:
         result["paused"] = True
     return result
@@ -371,6 +380,8 @@ def game_to_dict(game: Game) -> dict[str, Any]:
     return {
         "id": game.id,
         "image": game.image,
+        "wallpaper": game.wallpaper,
+        "wallpaperFocus": game.wallpaper_focus or "50% 50%",
         "title": game.title,
         "currency": game.currency,
         "emoji": game.emoji,
@@ -413,6 +424,8 @@ class ProductInput(BaseModel):
     oldPrice: int | None = Field(default=None, ge=1, le=PRICE_MAX)
     bonus: int | None = Field(default=None, ge=0, le=AMOUNT_MAX)
     popular: bool = False
+    # карточка товара: data URL сжатого на клиенте изображения
+    image: str = Field(default="", max_length=500_000)
     # Приостановка продажи: товар остаётся в каталоге, но недоступен для покупки
     paused: bool = False
 
@@ -480,7 +493,9 @@ def countdown_payload(db: DBSession) -> dict[str, Any]:
 class GameCreateInput(BaseModel):
     title: str = Field(min_length=1, max_length=60)
     emoji: str = Field(default="🎮", max_length=8)
-    currency: str = Field(min_length=1, max_length=30)
+    # Название валюты нужно только играм, торгующим валютой;
+    # для ключей/скинов и прочих товаров допускается пустое значение
+    currency: str = Field(default="", max_length=30)
     category: str = Field(min_length=1, max_length=40)
     genres: list[Annotated[str, Field(min_length=1, max_length=40)]] = Field(
         default_factory=list, max_length=8
@@ -489,6 +504,10 @@ class GameCreateInput(BaseModel):
     # released — игра уже вышла, preorder — предзаказ (ещё не вышла)
     releaseStatus: str = Field(default="released", pattern="^(released|preorder)$")
     platform: str = Field(default="", max_length=80)
+    # обои игры: data URL сжатого на клиенте изображения, пусто — обоев нет
+    wallpaper: str = Field(default="", max_length=500_000)
+    # фокус обрезки обоев: CSS background-position
+    wallpaperFocus: str = Field(default="50% 50%", max_length=20)
     delivery: str = Field(default="1–3 мин", max_length=40)
     description: str = Field(default="", max_length=500)
     features: list[Annotated[str, Field(min_length=1, max_length=FEATURE_MAX)]] = Field(
@@ -517,6 +536,9 @@ class GameUpdateInput(BaseModel):
     features: list[Annotated[str, Field(min_length=1, max_length=FEATURE_MAX)]] | None = Field(
         default=None, max_length=5
     )
+    # пустая строка в PATCH — убрать обои
+    wallpaper: str | None = Field(default=None, max_length=500_000)
+    wallpaperFocus: str | None = Field(default=None, max_length=20)
     accentA: str | None = Field(default=None, pattern="^#[0-9a-fA-F]{6}$")
     accentB: str | None = Field(default=None, pattern="^#[0-9a-fA-F]{6}$")
 
@@ -1168,6 +1190,25 @@ AI_SUPPORT_PROMPT = """Ты — поддержка интернет-магази
 Не выдумывай статусы заказов, суммы и сроки — используй только контекст ниже.
 Если вопрос требует ручной проверки, предложи клиенту написать оператору."""
 
+# Формат ответа действует даже при кастомном промпте подключения: чат и подбор
+# игр показывают текст как есть, без рендеринга markdown
+AI_FORMAT_RULE = (
+    "Пиши обычным текстом. Запрещено использовать символы Markdown-разметки: "
+    "**, __, ##, ` и таблицы. Обычные списки через тире допустимы."
+)
+
+# Модели всё равно иногда вставляют разметку — зачищаем самые частые артефакты
+MARKDOWN_BOLD_RE = re.compile(r"\*\*([^*\n]+)\*\*|__([^_\n]+)__")
+MARKDOWN_HEADING_RE = re.compile(r"^\s{0,3}#{1,6}\s+", re.MULTILINE)
+MARKDOWN_CODE_RE = re.compile(r"`([^`\n]+)`")
+
+
+def strip_markdown(text: str) -> str:
+    """Убираем разметку, которую чат показал бы «звёздочками» как текст."""
+    text = MARKDOWN_BOLD_RE.sub(lambda m: m.group(1) or m.group(2) or "", text)
+    text = MARKDOWN_HEADING_RE.sub("", text)
+    return MARKDOWN_CODE_RE.sub(r"\1", text).strip()
+
 AI_ORDER_STATUS_LABELS = {
     "processing": "в обработке",
     "working": "в работе",
@@ -1200,7 +1241,7 @@ AI_RECOMMEND_PROMPT = """Ты — помощник интернет-магази
 {"gameIds": ["elden-ring", "hades"], "comment": "1-2 предложения по-русски о том, почему подходят"}
 Правила:
 - в gameIds — только id из каталога, ничего не выдумывай; порядок — от самой подходящей;
-- в comment — 1-2 коротких предложения по-русски, без списков;
+- в comment — 1-2 коротких предложения по-русски, без списков и markdown-разметки;
 - если клиент назвал бюджет, не предлагай игры дороже него;
 - если запрос общий, предложи самые популярные и высоко оценённые игры каталога."""
 
@@ -1289,7 +1330,8 @@ def build_ai_messages(
 ) -> list[dict[str, str]]:
     """Системная инструкция + проверенный контекст заказа + история диалога."""
     messages: list[dict[str, str]] = [
-        {"role": "system", "content": system_prompt.strip() or AI_SUPPORT_PROMPT}
+        {"role": "system", "content": system_prompt.strip() or AI_SUPPORT_PROMPT},
+        {"role": "system", "content": AI_FORMAT_RULE},
     ]
 
     order_code = (payload.orderCode or "").strip().upper() or None
@@ -1365,7 +1407,7 @@ def request_ai_reply(connection: AiConnection, messages: list[dict[str, str]]) -
     content = content.strip()
     if not content:
         raise HTTPException(status_code=502, detail=request_error)
-    return content[:AI_REPLY_MAX]
+    return strip_markdown(content)[:AI_REPLY_MAX]
 
 
 # ---------- Маршруты ----------
@@ -1784,12 +1826,14 @@ def public_review_to_dict(review: Review) -> dict[str, Any]:
 def list_public_reviews(
     limit: int = 12,
     sort: str = "new",
+    rating: int | None = None,
     db: DBSession = Depends(get_db),
 ) -> dict[str, Any]:
     """Отзывы покупателей для главной страницы.
 
     sort=new — сначала свежие; sort=old — сначала старые;
     sort=rating — сначала с высокой оценкой, при равных оценках свежие выше.
+    rating — фильтр по количеству звёзд (1–5), без него отдаются все.
     """
     limit = max(1, min(limit, 50))
     if sort == "old":
@@ -1799,12 +1843,18 @@ def list_public_reviews(
     else:
         sort = "new"
         order = (Review.created_at.desc(), Review.id.desc())
-    total = db.scalar(select(func.count()).select_from(Review)) or 0
-    rows = db.scalars(select(Review).order_by(*order).limit(limit)).all()
+    query = select(Review)
+    if rating is not None:
+        if not 1 <= rating <= 5:
+            raise HTTPException(status_code=422, detail={"message": "Оценка должна быть от 1 до 5"})
+        query = query.where(Review.rating == rating)
+    total = db.scalar(select(func.count()).select_from(query.subquery())) or 0
+    rows = db.scalars(query.order_by(*order).limit(limit)).all()
     return {
         "reviews": [public_review_to_dict(review) for review in rows],
         "total": total,
         "sort": sort,
+        "rating": rating,
     }
 
 
@@ -2574,6 +2624,33 @@ def delete_promo_route(
     return {"ok": True}
 
 
+@app.delete("/api/genres/{genre}")
+def delete_genre_route(
+    genre: str,
+    user: User = Depends(require_admin),
+    db: DBSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Удаляет жанр из каталога: убирает его из genres_json всех игр.
+
+    Если жанр был у игры основным (category), основным становится первый
+    из оставшихся, а без жанров игра получает пустую категорию.
+    """
+    name = genre.strip()
+    affected = 0
+    for game in db.scalars(select(Game)).all():
+        genres = [g for g in game.genres if g != name]
+        if genres == game.genres:
+            continue
+        game.genres_json = json.dumps(genres, ensure_ascii=False)
+        if game.category == name:
+            game.category = genres[0] if genres else ""
+        affected += 1
+    if not affected:
+        raise HTTPException(status_code=404, detail={"message": "Такого жанра нет в каталоге"})
+    db.commit()
+    return {"ok": True, "deleted": name, "games": affected}
+
+
 # ---------- Нейросети ----------
 # Администратор добавляет подключение к API языковой модели: ключ, базовый
 # адрес и id модели. Ключ хранится в БД и в ответах показывается только маской.
@@ -2892,6 +2969,8 @@ def create_game(
         release_status=payload.releaseStatus,
         platform=payload.platform.strip(),
         delivery=payload.delivery.strip() or "1–3 мин",
+        wallpaper=payload.wallpaper,
+        wallpaper_focus=payload.wallpaperFocus,
         rating=5.0,
         reviews=0,
         accent_json=json.dumps([payload.accentA, payload.accentB]),
@@ -2941,6 +3020,7 @@ def create_game_product(
         old_price=payload.oldPrice,
         bonus=payload.bonus if payload.type == "currency" else None,
         popular=payload.popular,
+        image=payload.image,
         paused=payload.paused,
         position=len(game.products),
     )
@@ -2980,6 +3060,10 @@ def update_game(
         game.release_status = payload.releaseStatus
     if payload.platform is not None:
         game.platform = payload.platform.strip()
+    if payload.wallpaper is not None:
+        game.wallpaper = payload.wallpaper
+    if payload.wallpaperFocus is not None:
+        game.wallpaper_focus = payload.wallpaperFocus
     if payload.description is not None:
         game.description = payload.description.strip()
     if payload.features is not None:
@@ -3037,6 +3121,7 @@ def update_game_product(
     product.old_price = payload.oldPrice
     product.bonus = payload.bonus if payload.type == "currency" else None
     product.popular = payload.popular
+    product.image = payload.image
     product.paused = payload.paused
     db.commit()
     return {"gameId": game_id, "product": product_to_dict(product)}
@@ -3437,6 +3522,20 @@ def ensure_game_columns() -> None:
                 "ALTER TABLE games ADD COLUMN release_status TEXT NOT NULL DEFAULT 'released'"
             )
             print("Добавлено поле release_status в таблицу games")
+        if "wallpaper" not in columns:
+            connection.exec_driver_sql("ALTER TABLE games ADD COLUMN wallpaper TEXT NOT NULL DEFAULT ''")
+            print("Добавлено поле wallpaper в таблицу games")
+        if "wallpaper_focus" not in columns:
+            connection.exec_driver_sql(
+                "ALTER TABLE games ADD COLUMN wallpaper_focus TEXT NOT NULL DEFAULT '50% 50%'"
+            )
+            print("Добавлено поле wallpaper_focus в таблицу games")
+        product_columns = {
+            row[1] for row in connection.exec_driver_sql("PRAGMA table_info(products)")
+        }
+        if "image" not in product_columns:
+            connection.exec_driver_sql("ALTER TABLE products ADD COLUMN image TEXT NOT NULL DEFAULT ''")
+            print("Добавлено поле image в таблицу products")
 
 
 def ensure_ai_prompt_column() -> None:

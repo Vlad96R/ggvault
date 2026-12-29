@@ -11,18 +11,27 @@ export default function CaptchaField({ onChange, error, resetSignal = 0 }) {
   const [challenge, setChallenge] = useState(null) // { captchaId, question }
   const [captchaOff, setCaptchaOff] = useState(false)
   const [loading, setLoading] = useState(true)
+  // Почему вопроса нет: 'network' — бэкенд не отвечает, 'server' — ответ сервера с ошибкой
+  const [loadError, setLoadError] = useState(null)
+  // Счётчик загрузок вопроса: авто-повтор при ошибке и ручное обновление
+  const [attempt, setAttempt] = useState(0)
   const [answer, setAnswer] = useState('')
   const collectedRef = useRef({ captchaId: null, captchaAnswer: '' })
+  // Подряд идущие неудачи: лимит авто-повторов, обнуляется успехом и ручным обновлением
+  const failuresRef = useRef(0)
 
-  const reload = useCallback(() => {
+  useEffect(() => {
     let alive = true
+    let retryTimer
     setLoading(true)
     setAnswer('')
     collectedRef.current = { captchaId: null, captchaAnswer: '' }
     fetchCaptcha()
       .then((data) => {
         if (!alive) return
+        failuresRef.current = 0
         setCaptchaOff(Boolean(data.disabled))
+        setLoadError(null)
         if (data.disabled) {
           setChallenge(null)
           return
@@ -30,20 +39,32 @@ export default function CaptchaField({ onChange, error, resetSignal = 0 }) {
         setChallenge(data)
         collectedRef.current.captchaId = data.captchaId
       })
-      .catch(() => {
-        if (alive) setChallenge(null)
+      .catch((cause) => {
+        if (!alive) return
+        failuresRef.current += 1
+        setChallenge(null)
+        setLoadError(cause?.status === 0 ? 'network' : 'server')
+        // Автоповтор: пока вопроса нет, формы всё равно нельзя отправить.
+        // Несколько попыток хватает на то, чтобы подождать запуск бэкенда.
+        if (failuresRef.current <= 3) {
+          retryTimer = setTimeout(() => {
+            if (alive) setAttempt((value) => value + 1)
+          }, 3000)
+        }
       })
       .finally(() => {
         if (alive) setLoading(false)
       })
     return () => {
       alive = false
+      clearTimeout(retryTimer)
     }
-  }, [fetchCaptcha])
+  }, [fetchCaptcha, attempt, resetSignal])
 
-  useEffect(() => {
-    reload()
-  }, [reload, resetSignal])
+  const reload = useCallback(() => {
+    failuresRef.current = 0
+    setAttempt((value) => value + 1)
+  }, [])
 
   // Собираем объект наверх при каждом изменении ответа или challenge
   useEffect(() => {
@@ -70,8 +91,13 @@ export default function CaptchaField({ onChange, error, resetSignal = 0 }) {
     <label className={`field captcha-field${error ? ' has-error' : ''}`}>
       <span>Проверка на робота *</span>
       <div className="captcha-row">
-        <span className="captcha-question" aria-live="polite">
-          {loading ? 'Загружаем вопрос…' : challenge?.question ?? 'Не удалось загрузить вопрос'}
+        <span className={`captcha-question${loadError && !loading ? ' is-error' : ''}`} aria-live="polite">
+          {loading
+            ? 'Загружаем вопрос…'
+            : challenge?.question ??
+              (loadError === 'network'
+                ? 'Сервер не отвечает — запустите бэкенд, вопрос появится автоматически'
+                : 'Не удалось загрузить вопрос — нажмите «Обновить»')}
         </span>
         <button
           type="button"
