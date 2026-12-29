@@ -1330,7 +1330,11 @@ AI_GAME_GENERATE_PROMPT = """Ты — помощник администрато�
 - currency пусто, если игра не торгует валютой;
 - category и genres — по-русски, title — как в официальном названии игры;
 - accentA и accentB — два разных ярких hex-цвета в фирменных тонах игры;
-- ничего не выдумывай про сам магазин, только карточку игры."""
+- если игры с таким названием не существует (или ты не уверена, что она реальна) — ответь ровно {"exists": false} и ничего больше, ничего не выдумывай."""
+
+
+class AiGameNotFoundError(Exception):
+    """Нейросеть сообщила, что такой игры не существует."""
 
 
 def parse_ai_game_draft(raw: str) -> dict[str, Any]:
@@ -1356,6 +1360,12 @@ def parse_ai_game_draft(raw: str) -> dict[str, Any]:
             raise ValueError("в ответе нейросети нет валидного JSON") from None
     if not isinstance(data, dict):
         raise ValueError("нейросеть вернула не объект")
+
+    # Модель по правилам промпта отказывается выдумывать несуществующие игры
+    if data.get("exists") is False or (
+        not data.get("products") and not str(data.get("title") or "").strip()
+    ):
+        raise AiGameNotFoundError()
 
     # Картинки нейросеть не генерирует — любые поля-изображения выбрасываем,
     # чтобы черновик не сломал валидацию
@@ -3354,6 +3364,11 @@ def ai_generate_game(
         draft = parse_ai_game_draft(reply)
         # Валидируем схемой создания игры: все ограничения полей и товаров уже там
         game_input = GameCreateInput.model_validate(draft)
+    except AiGameNotFoundError:
+        raise HTTPException(
+            status_code=404,
+            detail={"message": "Нейросеть не нашла такую игру — проверьте название или добавьте карточку вручную"},
+        ) from None
     except ValueError as error:
         raise HTTPException(status_code=502, detail={"message": str(error)}) from None
     except ValidationError:
