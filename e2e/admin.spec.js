@@ -6,7 +6,16 @@ test('admin signs in and sees every admin section', async ({ page }) => {
 
   await expect(page).toHaveURL(/\/admin$/)
   await expect(page.getByRole('heading', { name: 'Центр заказов' })).toBeVisible()
-  for (const tab of ['Заказы', 'Сотрудники', 'Игры', 'Ассортимент', 'Промокоды', 'Нейросети', 'Таблицы']) {
+  for (const tab of [
+    'Заказы',
+    'Сотрудники',
+    'Игры',
+    'Ассортимент',
+    'Скидки и промокоды',
+    'Отзывы',
+    'Нейросети',
+    'Таблицы',
+  ]) {
     await expect(page.getByRole('tab', { name: new RegExp(`^${tab}`) })).toBeVisible()
   }
 })
@@ -18,8 +27,9 @@ test('operator opens the orders queue and chat, but not admin-only tabs', async 
   await expect(page.getByRole('heading', { name: 'Обращения из чата' })).toBeVisible()
   await expect(page.getByRole('tab', { name: /^Игры/ })).toBeVisible()
   await expect(page.getByRole('tab', { name: /^Ассортимент/ })).toBeVisible()
+  await expect(page.getByRole('tab', { name: /^Скидки и промокоды/ })).toBeVisible()
 
-  for (const tab of ['Сотрудники', 'Промокоды', 'Нейросети']) {
+  for (const tab of ['Сотрудники', 'Отзывы', 'Нейросети']) {
     await expect(page.getByRole('tab', { name: new RegExp(`^${tab}`) })).toHaveCount(0)
   }
 })
@@ -32,7 +42,7 @@ test('booster opens the boost queue without chat or admin-only tabs', async ({ p
   await expect(page.getByRole('tab', { name: /^Игры/ })).toBeVisible()
   await expect(page.getByRole('tab', { name: /^Ассортимент/ })).toBeVisible()
 
-  for (const tab of ['Сотрудники', 'Промокоды', 'Нейросети']) {
+  for (const tab of ['Сотрудники', 'Скидки и промокоды', 'Отзывы', 'Нейросети']) {
     await expect(page.getByRole('tab', { name: new RegExp(`^${tab}`) })).toHaveCount(0)
   }
 })
@@ -256,7 +266,7 @@ test('admin picks a game for the release countdown and it shows on home', async 
   await expect(page).toHaveURL(/\/admin$/)
 
   await page.getByRole('tab', { name: /^Игры/ }).click()
-  const form = page.locator('.countdown-admin-form')
+  const form = page.locator('.countdown-admin-form', { hasText: 'Отсчёт до релиза' })
   await expect(form).toBeVisible()
   await form.getByLabel('Игра для баннера *').selectOption('fortnite')
   await form.getByLabel('Дата и время релиза *').fill('2030-01-02T03:04')
