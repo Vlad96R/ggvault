@@ -164,6 +164,8 @@ class Review(Base):
     author_name: Mapped[str] = mapped_column(String(120), default="")
     rating: Mapped[int] = mapped_column(Integer, default=5)
     text: Mapped[str] = mapped_column(Text, default="")
+    # Скрытый модератором отзыв (например, по вердикту нейросети) не виден на витрине
+    hidden: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     order: Mapped["Order | None"] = relationship(back_populates="review")

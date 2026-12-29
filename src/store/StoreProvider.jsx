@@ -1105,6 +1105,29 @@ export function StoreProvider({ children }) {
     return data.suggestion
   }, [])
 
+  // Все отзывы для модерации, включая скрытые
+  const fetchReviewsModeration = useCallback(async () => {
+    const data = await request('/reviews/moderation')
+    return data.reviews
+  }, [])
+
+  // Вердикт нейросети по отзыву: ok | spam | abuse
+  const aiCheckReview = useCallback(async (reviewId) => {
+    const data = await request(`/reviews/${reviewId}/ai-check`, { method: 'POST' })
+    return data
+  }, [])
+
+  // Скрыть отзыв с витрины или вернуть (только админ)
+  const setReviewHidden = useCallback(async (reviewId, hidden) => {
+    await request(`/reviews/${reviewId}/hidden`, { method: 'POST', body: { hidden } })
+  }, [])
+
+  // Идея промокода от нейросети: предзаполняет форму
+  const suggestPromo = useCallback(async (prompt) => {
+    const data = await request('/promos/ai-suggest', { method: 'POST', body: { prompt } })
+    return data.suggestion
+  }, [])
+
   const incrementChatUnread = useCallback(() => {
     setChatUnread((value) => value + 1)
   }, [])
@@ -1214,6 +1237,10 @@ export function StoreProvider({ children }) {
     improveGameTexts,
     setGameDiscount,
     suggestGameDiscount,
+    fetchReviewsModeration,
+    aiCheckReview,
+    setReviewHidden,
+    suggestPromo,
   }
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>

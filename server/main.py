@@ -986,6 +986,7 @@ def review_to_dict(review: Review) -> dict[str, Any]:
         "author": review.author_name,
         "rating": review.rating,
         "text": review.text,
+        "hidden": bool(review.hidden),
         "createdAt": review.created_at.isoformat(),
     }
 
@@ -2020,7 +2021,7 @@ def list_public_reviews(
     else:
         sort = "new"
         order = (Review.created_at.desc(), Review.id.desc())
-    query = select(Review)
+    query = select(Review).where(Review.hidden.is_(False))
     if rating is not None:
         if not 1 <= rating <= 5:
             raise HTTPException(status_code=422, detail={"message": "Оценка должна быть от 1 до 5"})
@@ -2081,6 +2082,96 @@ def create_order_review(
         )
     db.refresh(order)
     return {"order": order_to_dict(order), "review": review_to_dict(review)}
+
+
+# ---------- Модерация отзывов ----------
+
+AI_REVIEW_MODERATION_PROMPT = """Ты — модератор отзывов интернет-магазина игр GGVAULT.
+Реши, можно ли публиковать отзыв. Отвечай СТРОГО одним валидным JSON без markdown и текста вокруг, по схеме:
+{"verdict": "ok|spam|abuse", "reason": "короткое пояснение по-русски"}
+Правила:
+- ok — обычный отзыв о покупке или магазине;
+- spam — реклама, ссылки, предложение купить в другом месте, нецензурные приглашения;
+- abuse — оскорбления, мат, травля сотрудников или других клиентов;
+- правдивость фактов не оценивай — только форма и содержание текста;
+- сомневаешься — ставь ok: скрыть хороший отзыв хуже, чем показать плохой."""
+
+
+@app.get("/api/reviews/moderation")
+def list_reviews_moderation(
+    user: User = Depends(require_staff),
+    db: DBSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Все отзывы для модерации, включая скрытые. Читает вся смена."""
+    rows = db.scalars(select(Review).order_by(Review.created_at.desc()).limit(200)).all()
+    return {"reviews": [review_to_dict(review) for review in rows]}
+
+
+@app.post("/api/reviews/{review_id}/ai-check")
+def ai_check_review(
+    review_id: int,
+    user: User = Depends(require_staff),
+    db: DBSession = Depends(get_db),
+) -> dict[str, str]:
+    """Вердикт нейросети по отзыву: ok | spam | abuse. Решение остаётся за сменой."""
+    review = db.get(Review, review_id)
+    if review is None:
+        raise HTTPException(status_code=404, detail={"message": "Отзыв не найден"})
+    connection = get_active_ai_connection(db)
+    if connection is None:
+        raise HTTPException(
+            status_code=503,
+            detail={"message": "Нейросеть не подключена — добавьте её в панели управления"},
+        )
+    messages = [
+        {"role": "system", "content": AI_REVIEW_MODERATION_PROMPT},
+        {"role": "system", "content": AI_FORMAT_RULE},
+        {
+            "role": "user",
+            "content": json.dumps(
+                {"author": review.author_name, "rating": review.rating, "text": review.text},
+                ensure_ascii=False,
+            ),
+        },
+    ]
+    reply = request_ai_reply(connection, messages)
+    try:
+        data = extract_ai_json(reply)
+    except ValueError as error:
+        raise HTTPException(status_code=502, detail={"message": str(error)}) from None
+    verdict = str(data.get("verdict") or "").strip().lower()
+    if verdict not in ("ok", "spam", "abuse"):
+        raise HTTPException(
+            status_code=502,
+            detail={"message": "Нейросеть вернула неизвестный вердикт — попробуйте ещё раз"},
+        )
+    return {
+        "verdict": verdict,
+        "reason": strip_markdown(str(data.get("reason") or ""))[:200],
+        "model": connection.model_id,
+    }
+
+
+class ReviewHiddenInput(BaseModel):
+    """Скрытие или возврат отзыва на витрину."""
+
+    hidden: bool
+
+
+@app.post("/api/reviews/{review_id}/hidden")
+def set_review_hidden(
+    review_id: int,
+    payload: ReviewHiddenInput,
+    user: User = Depends(require_admin),
+    db: DBSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Скрыть отзыв с витрины или вернуть обратно — решение администратора."""
+    review = db.get(Review, review_id)
+    if review is None:
+        raise HTTPException(status_code=404, detail={"message": "Отзыв не найден"})
+    review.hidden = payload.hidden
+    db.commit()
+    return {"review": review_to_dict(review)}
 
 
 @app.post("/api/orders", status_code=201)
@@ -3717,6 +3808,73 @@ def ai_suggest_discount(
     }
 
 
+AI_PROMO_SUGGEST_PROMPT = """Ты — помощник администратора интернет-магазина игр GGVAULT: придумываешь промокод по описанию акции.
+Отвечай СТРОГО одним валидным JSON без markdown и текста вокруг, по схеме:
+{"code": "КОД", "percent": 20, "minTotal": 1000, "expiresAt": "2027-01-15", "label": "Новогодняя скидка 20%"}
+Правила:
+- code — латиница и цифры, 3-20 символов, запоминающийся и связанный с акцией;
+- percent — целое число от 1 до 50, реалистичное для описанной акции;
+- minTotal — минимальная сумма заказа в рублях (целое) или null, если акция без порога;
+- expiresAt — дата окончания "YYYY-MM-DD" или null, если акция бессрочная;
+- label — короткая подпись акции по-русски, до 60 символов."""
+
+
+class PromoSuggestInput(BaseModel):
+    """Запрос админа на идею промокода: свободное описание акции."""
+
+    prompt: str = Field(min_length=3, max_length=AI_GAME_PROMPT_MAX)
+
+
+@app.post("/api/promos/ai-suggest")
+def ai_suggest_promo(
+    payload: PromoSuggestInput,
+    user: User = Depends(require_admin),
+    db: DBSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Идея промокода от нейросети: предзаполняет форму — создаёт админ."""
+    connection = get_active_ai_connection(db)
+    if connection is None:
+        raise HTTPException(
+            status_code=503,
+            detail={"message": "Нейросеть не подключена — добавьте её в панели управления"},
+        )
+    messages = [
+        {"role": "system", "content": AI_PROMO_SUGGEST_PROMPT},
+        {"role": "system", "content": AI_FORMAT_RULE},
+        {"role": "user", "content": payload.prompt.strip()},
+    ]
+    reply = request_ai_reply(connection, messages)
+    try:
+        data = extract_ai_json(reply)
+    except ValueError as error:
+        raise HTTPException(status_code=502, detail={"message": str(error)}) from None
+
+    # Код: оставляем латиницу и цифры, короткие или пустые заменяем на свой вариант
+    code = re.sub(r"[^A-Za-z0-9]", "", str(data.get("code") or "")).upper()[:20]
+    if len(code) < 3:
+        code = f"SALE{secrets.randbelow(900) + 100}"
+    try:
+        percent = int(round(float(str(data.get("percent", 0)).replace(",", "."))))
+    except ValueError:
+        percent = 0
+    percent = max(1, min(int(PROMO_DISCOUNT_MAX * 100), percent))
+    try:
+        min_total = int(str(data.get("minTotal") or 0))
+    except ValueError:
+        min_total = None
+    expires = re.search(r"\d{4}-\d{2}-\d{2}", str(data.get("expiresAt") or ""))
+    return {
+        "suggestion": {
+            "code": code,
+            "percent": percent,
+            "minTotal": min_total if min_total and min_total > 0 else None,
+            "expiresAt": expires.group(0) if expires else None,
+            "label": strip_markdown(str(data.get("label") or ""))[:60],
+        },
+        "model": connection.model_id,
+    }
+
+
 @app.post("/api/chat/requests", status_code=201)
 def create_chat_request(
     payload: ChatRequestInput,
@@ -4146,6 +4304,12 @@ def ensure_reviews_schema() -> None:
 
         info = connection.exec_driver_sql("PRAGMA table_info(reviews)").fetchall()
         columns = {row[1]: row for row in info}
+        # Скрытие отзывов: колонка для модерации добавляется без пересборки
+        if "hidden" not in columns:
+            connection.exec_driver_sql(
+                "ALTER TABLE reviews ADD COLUMN hidden BOOLEAN NOT NULL DEFAULT 0"
+            )
+            print("Добавлено поле hidden в таблицу reviews")
         order_required = columns["order_id"][3] == 1
         user_required = columns["user_id"][3] == 1
         if "game_title" not in columns or order_required or user_required:
@@ -4166,6 +4330,8 @@ def ensure_reviews_schema() -> None:
             ]
             if "game_title" in columns:
                 copied.append("game_title")
+            if "hidden" in columns:
+                copied.append("hidden")
             names = ", ".join(copied)
             connection.exec_driver_sql(
                 f"INSERT INTO reviews ({names}) SELECT {names} FROM reviews_rebuild"

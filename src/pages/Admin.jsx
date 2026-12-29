@@ -194,6 +194,10 @@ export default function Admin() {
     fetchSteamWallpaper,
     setGameDiscount,
     suggestGameDiscount,
+    fetchReviewsModeration,
+    aiCheckReview,
+    setReviewHidden,
+    suggestPromo,
     games,
     promos,
     ordersSyncedAt,
@@ -250,6 +254,14 @@ export default function Admin() {
   const [discountAiPrompt, setDiscountAiPrompt] = useState('')
   const [discountAiBusy, setDiscountAiBusy] = useState(false)
   const [discountSuggestion, setDiscountSuggestion] = useState(null)
+  // Модерация отзывов: список, вердикты нейросети и занятость запросов
+  const [reviewsList, setReviewsList] = useState([])
+  const [reviewVerdicts, setReviewVerdicts] = useState({})
+  const [reviewCheckBusy, setReviewCheckBusy] = useState(null)
+  const [reviewsBusy, setReviewsBusy] = useState(false)
+  // Идея промокода от нейросети: запрос и предзаполнение формы
+  const [promoAiPrompt, setPromoAiPrompt] = useState('')
+  const [promoAiBusy, setPromoAiBusy] = useState(false)
   // Редактирование и удаление существующих игр (только админ)
   const [gameListQuery, setGameListQuery] = useState('')
   const [gameEdit, setGameEdit] = useState(null)
@@ -431,6 +443,27 @@ export default function Admin() {
       alive = false
     }
   }, [adminTab, user?.role, dbTableId, getAdminTable])
+
+  // Отзывы для модерации: перечитываем при входе на вкладку
+  useEffect(() => {
+    if (adminTab !== 'reviews' || user?.role !== 'admin') return
+    let alive = true
+    const load = async () => {
+      setReviewsBusy(true)
+      try {
+        const reviews = await fetchReviewsModeration()
+        if (alive) setReviewsList(reviews)
+      } catch {
+        // витрина отзывов не критична для работы панели — показываем пусто
+      } finally {
+        if (alive) setReviewsBusy(false)
+      }
+    }
+    load()
+    return () => {
+      alive = false
+    }
+  }, [adminTab, user?.role, fetchReviewsModeration])
 
   const selectedRejectReason = findReturnRejectReason(rejectReasonId)
   const rejectCommentRequired = Boolean(selectedRejectReason?.commentRequired)
@@ -934,6 +967,74 @@ export default function Admin() {
       pushToast(error.message, 'error')
     } finally {
       setDiscountAiBusy(false)
+    }
+  }
+
+  // Модерация отзывов: загрузка, вердикт нейросети и скрытие
+  const loadReviewsModeration = async () => {
+    setReviewsBusy(true)
+    try {
+      setReviewsList(await fetchReviewsModeration())
+    } catch (error) {
+      pushToast(error.message, 'error')
+    } finally {
+      setReviewsBusy(false)
+    }
+  }
+
+  const handleReviewCheck = async (review) => {
+    setReviewCheckBusy(review.id)
+    try {
+      const { verdict, reason } = await aiCheckReview(review.id)
+      setReviewVerdicts((prev) => ({ ...prev, [review.id]: { verdict, reason } }))
+    } catch (error) {
+      pushToast(error.message, 'error')
+    } finally {
+      setReviewCheckBusy(null)
+    }
+  }
+
+  const handleReviewHidden = async (review, hidden) => {
+    setReviewsBusy(true)
+    try {
+      await setReviewHidden(review.id, hidden)
+      setReviewsList((prev) =>
+        prev.map((item) => (item.id === review.id ? { ...item, hidden } : item)),
+      )
+      pushToast(hidden ? `Отзыв #${review.id} скрыт с витрины` : `Отзыв #${review.id} вернулся на витрину`)
+    } catch (error) {
+      pushToast(error.message, 'error')
+    } finally {
+      setReviewsBusy(false)
+    }
+  }
+
+  // Идея промокода: нейросеть заполняет форму «Новый промокод»
+  const requestPromoSuggestion = async () => {
+    const prompt = promoAiPrompt.trim()
+    if (prompt.length < 3) {
+      pushToast('Опишите акцию хотя бы парой слов', 'error')
+      return
+    }
+    setPromoAiBusy(true)
+    try {
+      const suggestion = await suggestPromo(prompt)
+      setPromoForm((prev) => ({
+        ...prev,
+        code: suggestion.code || prev.code,
+        discount: String(suggestion.percent ?? prev.discount),
+        minTotal: suggestion.minTotal != null ? String(suggestion.minTotal) : prev.minTotal,
+        expiryMode: suggestion.expiresAt ? 'dated' : prev.expiryMode,
+        expiresAt: suggestion.expiresAt || prev.expiresAt,
+        label: suggestion.label || prev.label,
+      }))
+      setPromoErrors({})
+      setPromoAiPrompt('')
+      pushToast('Идея готова — проверьте поля и добавьте промокод')
+    } catch (error) {
+      pushToast(error.message, 'error')
+    } finally {
+      setPromoAiBusy(false)
     }
   }
 
@@ -2079,6 +2180,11 @@ export default function Admin() {
       label: 'Скидки и промокоды',
       icon: 'bolt',
       badge: Object.keys(promos).length,
+    },
+    {
+      id: 'reviews',
+      label: 'Отзывы',
+      icon: 'heart',
     },
     { id: 'ai', label: 'Нейросети', icon: 'sparkles', badge: aiConnections.length },
     { id: 'tables', label: 'Таблицы', icon: 'menu' },
@@ -3781,6 +3887,27 @@ export default function Admin() {
               <div className="admin-catalog-grid">
                 <form className="admin-catalog-form" onSubmit={submitPromo} noValidate>
                   <h3>Новый промокод</h3>
+                  <div className="ai-game-generate">
+                    <input
+                      value={promoAiPrompt}
+                      onChange={(event) => setPromoAiPrompt(event.target.value)}
+                      placeholder="Опишите акцию, например: распродажа к Новому году, 20% до 15 января"
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter') {
+                          event.preventDefault()
+                          requestPromoSuggestion()
+                        }
+                      }}
+                    />
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      onClick={requestPromoSuggestion}
+                      disabled={promoAiBusy}
+                    >
+                      {promoAiBusy ? 'Придумываем…' : 'Придумать промокод'}
+                    </button>
+                  </div>
                   <div className="form-grid">
                     <label className={`field${promoErrors.code ? ' has-error' : ''}`}>
                       <span>Код *</span>
@@ -3957,6 +4084,116 @@ export default function Admin() {
                 </div>
               </div>
               )}
+            </section>
+          )}
+
+          {isAdmin && activeTab === 'reviews' && (
+            <section
+              className="panel admin-catalog-panel admin-tab-panel"
+              id="admin-panel-reviews"
+              role="tabpanel"
+              aria-labelledby="admin-tab-reviews"
+            >
+              <div className="panel-head compact">
+                <div>
+                  <h2>Отзывы</h2>
+                  <p className="muted">
+                    Нейросеть проверяет отзыв на спам и оскорбления — скрыть или вернуть на
+                    витрину решаете вы
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={loadReviewsModeration}
+                  disabled={reviewsBusy}
+                >
+                  <Icon name="clock" size={14} /> Обновить
+                </button>
+              </div>
+
+              <div className="admin-catalog-form admin-entity-list">
+                <div className="admin-entity-head">
+                  <h3>Все отзывы ({reviewsList.length})</h3>
+                </div>
+                {reviewsList.length === 0 ? (
+                  <p className="admin-empty-note">
+                    {reviewsBusy ? 'Загружаем…' : 'Отзывов пока нет'}
+                  </p>
+                ) : (
+                  <ul className="admin-entity-items">
+                    {reviewsList.map((review) => {
+                      const verdict = reviewVerdicts[review.id]
+                      const verdictLabel =
+                        verdict?.verdict === 'ok'
+                          ? 'Можно публиковать'
+                          : verdict?.verdict === 'spam'
+                            ? 'Спам'
+                            : verdict?.verdict === 'abuse'
+                              ? 'Оскорбления'
+                              : null
+                      return (
+                        <li
+                          key={review.id}
+                          className={`admin-entity-item${review.hidden ? ' is-hidden-review' : ''}`}
+                        >
+                          <div className="admin-entity-info">
+                            <b>
+                              {'★'.repeat(review.rating)} {review.author}
+                            </b>
+                            <small>
+                              {review.orderId ? `заказ ${review.orderId}` : 'витринный'} ·{' '}
+                              {formatDate(review.createdAt)}
+                              {review.hidden ? ' · скрыт' : ''}
+                            </small>
+                            <p className="admin-review-text">{review.text}</p>
+                            {verdict && (
+                              <small
+                                className={`admin-review-verdict${
+                                  verdict.verdict !== 'ok' ? ' is-bad' : ''
+                                }`}
+                              >
+                                Нейросеть: {verdictLabel}
+                                {verdict.reason ? ` — ${verdict.reason}` : ''}
+                              </small>
+                            )}
+                          </div>
+                          <div className="admin-entity-actions">
+                            <button
+                              type="button"
+                              className="btn btn-ghost btn-sm"
+                              onClick={() => handleReviewCheck(review)}
+                              disabled={reviewCheckBusy === review.id}
+                            >
+                              <Icon name="sparkles" size={14} />
+                              {reviewCheckBusy === review.id ? 'Проверяем…' : 'Проверить ИИ'}
+                            </button>
+                            {review.hidden ? (
+                              <button
+                                type="button"
+                                className="btn btn-ghost btn-sm"
+                                onClick={() => handleReviewHidden(review, false)}
+                                disabled={reviewsBusy}
+                              >
+                                <Icon name="eye" size={14} /> Вернуть
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                className="btn btn-ghost btn-sm"
+                                onClick={() => handleReviewHidden(review, true)}
+                                disabled={reviewsBusy}
+                              >
+                                <Icon name="close" size={14} /> Скрыть
+                              </button>
+                            )}
+                          </div>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                )}
+              </div>
             </section>
           )}
 

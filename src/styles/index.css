@@ -9524,6 +9524,28 @@ html[data-theme='light'] .admin-dlc-item {
   margin: 4px 0 8px;
 }
 
+/* Модерация отзывов: текст, вердикт нейросети и скрытые отзывы */
+.admin-review-text {
+  margin: 6px 0 0;
+  font-size: 13px;
+}
+
+.admin-review-verdict {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: rgba(34, 197, 94, 0.12);
+}
+
+.admin-review-verdict.is-bad {
+  background: rgba(239, 68, 68, 0.14);
+}
+
+.admin-entity-item.is-hidden-review {
+  opacity: 0.55;
+}
+
 /* Поле «Игра» в ассортименте: ввод фильтрует выпадающий список */
 .product-game-combo {
   position: relative;
