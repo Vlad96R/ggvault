@@ -1057,6 +1057,15 @@ export function StoreProvider({ children }) {
     })
   }, [])
 
+  // Черновик карточки игры от нейросети: форма админа заполнится сама,
+  // игру сохраняет администратор после правки
+  const generateGameDraft = useCallback(async (prompt) => {
+    return request('/games/ai-generate', {
+      method: 'POST',
+      body: { prompt },
+    })
+  }, [])
+
   const incrementChatUnread = useCallback(() => {
     setChatUnread((value) => value + 1)
   }, [])
@@ -1162,6 +1171,7 @@ export function StoreProvider({ children }) {
     closeChat,
     incrementChatUnread,
     recommendGames,
+    generateGameDraft,
   }
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>

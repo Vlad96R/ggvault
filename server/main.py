@@ -23,7 +23,7 @@ import qrcode
 import qrcode.image.svg
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, EmailStr, Field, model_validator
+from pydantic import BaseModel, EmailStr, Field, ValidationError, model_validator
 from sqlalchemy import and_, func, inspect, or_, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as DBSession
@@ -1316,6 +1316,77 @@ def parse_ai_recommendation(raw: str) -> tuple[list[str], str]:
     return ids, comment
 
 
+# ---------- Нейросеть в создании игры ----------
+
+AI_GAME_GENERATE_TOKENS = 2000  # черновик игры длиннее обычного ответа чата
+AI_GAME_PROMPT_MAX = 500  # символов в запросе админа
+AI_GAME_GENERATE_TIMEOUT = 90  # длинный ответ генерируется дольше чата
+
+AI_GAME_GENERATE_PROMPT = """Ты — помощник администратора интернет-магазина GGVAULT: составляешь черновик карточки игры по запросу.
+Отвечай СТРОГО одним валидным JSON без markdown и текста вокруг, по схеме:
+{"title": "Название (латиницей)", "emoji": "один эмодзи", "currency": "название валюты или пусто", "category": "категория по-русски", "genres": ["жанры по-русски"], "platform": "платформы через · ", "description": "описание до 500 символов по-русски", "features": ["1-5 преимуществ по-русски"], "accentA": "#RRGGBB", "accentB": "#RRGGBB", "products": [{"type": "currency|subscription|skin|boost|key|dlc", "amount": 1000, "label": "название товара", "price": 749}]}
+Правила:
+- products — 1-3 реалистичных товара с ценами в рублях: для type=currency заполняй amount (число) и не заполняй label; для остальных типов заполняй label и не заполняй amount;
+- currency пусто, если игра не торгует валютой;
+- category и genres — по-русски, title — как в официальном названии игры;
+- accentA и accentB — два разных ярких hex-цвета в фирменных тонах игры;
+- ничего не выдумывай про сам магазин, только карточку игры."""
+
+
+def parse_ai_game_draft(raw: str) -> dict[str, Any]:
+    """Достаёт черновик игры из ответа модели.
+
+    Тот же терпимый разбор, что у подбора игр: модель может обернуть JSON
+    в ```...``` или добавить пояснения вокруг — срезаем ограждения и берём
+    первый объект. Разобрать не удалось — ValueError, клиенту уйдёт 502.
+    """
+    text = raw.strip()
+    fenced = re.search(r"```(?:json)?\s*(.+?)\s*```", text, re.DOTALL)
+    if fenced:
+        text = fenced.group(1)
+    try:
+        data = json.loads(text)
+    except ValueError:
+        candidate = re.search(r"\{.*\}", text, re.DOTALL)
+        if not candidate:
+            raise ValueError("в ответе нейросети нет JSON") from None
+        try:
+            data = json.loads(candidate.group(0))
+        except ValueError:
+            raise ValueError("в ответе нейросети нет валидного JSON") from None
+    if not isinstance(data, dict):
+        raise ValueError("нейросеть вернула не объект")
+
+    # Картинки нейросеть не генерирует — любые поля-изображения выбрасываем,
+    # чтобы черновик не сломал валидацию
+    draft = {
+        key: value
+        for key, value in data.items()
+        if key.lower() not in ("image", "wallpaper", "wallpaperfocus", "id", "games", "gameid")
+    }
+
+    # Цены приводим к числам: модели иногда пишут "749 руб."
+    products = draft.get("products")
+    price_re = re.compile(r"[-+]?\d+(?:[.,]\d+)?")
+    cleaned: list[dict[str, Any]] = []
+    if isinstance(products, list):
+        for item in products:
+            if not isinstance(item, dict):
+                continue
+            product = dict(item)
+            match = price_re.search(str(product.get("price", "")))
+            if not match:
+                continue
+            product["price"] = int(round(float(match.group(0).replace(",", "."))))
+            if product["price"] <= 0:
+                continue
+            cleaned.append(product)
+    if not cleaned:
+        raise ValueError("нейросеть не вернула ни одного товара с ценой")
+    draft["products"] = cleaned
+    return draft
+
+
 def get_active_ai_connection(db: DBSession) -> AiConnection | None:
     """Активная нейросеть; если в БД несколько, берём последнюю изменённую."""
     return db.scalar(
@@ -1353,7 +1424,14 @@ def build_ai_messages(
     return messages
 
 
-def request_ai_reply(connection: AiConnection, messages: list[dict[str, str]]) -> str:
+def request_ai_reply(
+    connection: AiConnection,
+    messages: list[dict[str, str]],
+    *,
+    max_tokens: int = AI_MAX_TOKENS,
+    reply_max: int = AI_REPLY_MAX,
+    timeout: int = AI_REQUEST_TIMEOUT,
+) -> str:
     """Запрос к OpenAI-совместимому API. Ключ остаётся на сервере."""
     url = connection.base_url.rstrip("/")
     if not url.endswith("/chat/completions"):
@@ -1364,7 +1442,7 @@ def request_ai_reply(connection: AiConnection, messages: list[dict[str, str]]) -
             "model": connection.model_id,
             "messages": messages,
             "temperature": 0.3,
-            "max_tokens": AI_MAX_TOKENS,
+            "max_tokens": max_tokens,
         },
         ensure_ascii=False,
     ).encode("utf-8")
@@ -1383,7 +1461,7 @@ def request_ai_reply(connection: AiConnection, messages: list[dict[str, str]]) -
                 "Accept": "application/json",
             },
         )
-        with urllib_request.urlopen(request, timeout=AI_REQUEST_TIMEOUT) as response:
+        with urllib_request.urlopen(request, timeout=timeout) as response:
             raw = response.read(2_000_000)
     except urllib_error.HTTPError:
         raise HTTPException(status_code=502, detail=request_error)
@@ -1407,7 +1485,7 @@ def request_ai_reply(connection: AiConnection, messages: list[dict[str, str]]) -
     content = content.strip()
     if not content:
         raise HTTPException(status_code=502, detail=request_error)
-    return strip_markdown(content)[:AI_REPLY_MAX]
+    return strip_markdown(content)[:reply_max]
 
 
 # ---------- Маршруты ----------
@@ -3226,6 +3304,64 @@ def recommend_games(
         "source": "ai",
         "model": connection.model_id,
     }
+
+
+class GameGenerateInput(BaseModel):
+    """Запрос админа на черновик карточки игры: свободное описание."""
+
+    prompt: str = Field(min_length=3, max_length=AI_GAME_PROMPT_MAX)
+
+
+@app.post("/api/games/ai-generate")
+def ai_generate_game(
+    payload: GameGenerateInput,
+    user: User = Depends(require_staff),
+    db: DBSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Черновик карточки игры от нейросети: только предзаполнение формы.
+
+    Игру создаёт администратор отдельным POST /api/games после правки —
+    здесь БД не меняется. Доступно всей смене, как и ручное добавление.
+    """
+    connection = get_active_ai_connection(db)
+    if connection is None:
+        raise HTTPException(
+            status_code=503,
+            detail={"message": "Нейросеть не подключена — добавьте её в панели управления"},
+        )
+
+    games = db.scalars(select(Game).order_by(Game.position)).all()
+    existing = [
+        {"category": game.category, "genres": game.genres} for game in games
+    ]
+    messages = [
+        {"role": "system", "content": AI_GAME_GENERATE_PROMPT},
+        {
+            "role": "system",
+            "content": "Категории и жанры, уже используемые в каталоге:\n"
+            + json.dumps(existing, ensure_ascii=False),
+        },
+        {"role": "user", "content": payload.prompt.strip()},
+    ]
+    reply = request_ai_reply(
+        connection,
+        messages,
+        max_tokens=AI_GAME_GENERATE_TOKENS,
+        reply_max=100_000,
+        timeout=AI_GAME_GENERATE_TIMEOUT,
+    )
+    try:
+        draft = parse_ai_game_draft(reply)
+        # Валидируем схемой создания игры: все ограничения полей и товаров уже там
+        game_input = GameCreateInput.model_validate(draft)
+    except ValueError as error:
+        raise HTTPException(status_code=502, detail={"message": str(error)}) from None
+    except ValidationError:
+        raise HTTPException(
+            status_code=502,
+            detail={"message": "Нейросеть вернула некорректные данные — попробуйте другой запрос"},
+        ) from None
+    return {"draft": game_input.model_dump(), "model": connection.model_id}
 
 
 @app.post("/api/chat/requests", status_code=201)

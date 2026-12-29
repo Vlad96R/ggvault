@@ -197,6 +197,7 @@ export default function Admin() {
     replyChatRequest,
     chatFocusCode,
     clearChatFocus,
+    generateGameDraft,
   } = useStore()
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
@@ -226,6 +227,9 @@ export default function Admin() {
   const [gameBusy, setGameBusy] = useState(false)
   // Модальное окно добавления игры (открывается кнопкой «Добавить игру»)
   const [gameCreateOpen, setGameCreateOpen] = useState(false)
+  // Генерация черновика игры нейросетью: запрос админа и состояние запроса
+  const [aiGamePrompt, setAiGamePrompt] = useState('')
+  const [aiGameBusy, setAiGameBusy] = useState(false)
   // Редактирование и удаление существующих игр (только админ)
   const [gameListQuery, setGameListQuery] = useState('')
   const [gameEdit, setGameEdit] = useState(null)
@@ -691,6 +695,53 @@ export default function Admin() {
   const updateGameField = (field, value) => {
     setGameForm((prev) => ({ ...prev, [field]: value }))
     setGameErrors((prev) => ({ ...prev, [field]: undefined }))
+  }
+
+  // Черновик игры от нейросети: предзаполняем форму, обои и картинку
+  // администратор по-прежнему добавляет сам — игру сохраняет submitGame
+  const handleAiGameGenerate = async () => {
+    const prompt = aiGamePrompt.trim()
+    if (prompt.length < 3) {
+      pushToast('Опишите игру хотя бы парой слов', 'error')
+      return
+    }
+    setAiGameBusy(true)
+    try {
+      const { draft } = await generateGameDraft(prompt)
+      const first = draft.products?.[0] ?? {}
+      setGameForm((prev) => ({
+        ...prev,
+        title: draft.title ?? prev.title,
+        emoji: draft.emoji || prev.emoji,
+        currency: draft.currency ?? prev.currency,
+        genres:
+          Array.isArray(draft.genres) && draft.genres.length
+            ? draft.category && !draft.genres.includes(draft.category)
+              ? [draft.category, ...draft.genres]
+              : draft.genres
+            : prev.genres,
+        releaseYear: draft.releaseYear ? String(draft.releaseYear) : prev.releaseYear,
+        releaseStatus: draft.releaseStatus || prev.releaseStatus,
+        platforms: draft.platform
+          ? draft.platform.split('·').map((item) => item.trim()).filter(Boolean)
+          : prev.platforms,
+        description: draft.description ?? prev.description,
+        features: Array.isArray(draft.features) ? draft.features.join('\n') : prev.features,
+        accentA: draft.accentA || prev.accentA,
+        accentB: draft.accentB || prev.accentB,
+        firstType: first.type || 'currency',
+        firstAmount: first.amount != null ? String(first.amount) : '',
+        firstLabel: first.label ?? '',
+        firstPrice: first.price != null ? String(first.price) : '',
+      }))
+      setGameErrors({})
+      setAiGamePrompt('')
+      pushToast('Черновик готов — проверьте поля и добавьте обои')
+    } catch (error) {
+      pushToast(error.message, 'error')
+    } finally {
+      setAiGameBusy(false)
+    }
   }
 
   // Обои игры: выбирается файл или перетаскивается в зону, сжимается до data URL
@@ -4070,6 +4121,27 @@ export default function Admin() {
               </button>
             </header>
             <div className="order-modal-body">
+              <div className="ai-game-generate">
+                <input
+                  value={aiGamePrompt}
+                  onChange={(event) => setAiGamePrompt(event.target.value)}
+                  placeholder="Опишите игру, например: Genshin Impact, кристаллы происхождения"
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') {
+                      event.preventDefault()
+                      handleAiGameGenerate()
+                    }
+                  }}
+                />
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={handleAiGameGenerate}
+                  disabled={aiGameBusy}
+                >
+                  {aiGameBusy ? 'Генерируем…' : 'Сгенерировать нейросетью'}
+                </button>
+              </div>
                   <div className="form-grid">
                     <label className={`field${gameErrors.title ? ' has-error' : ''}`}>
                       <span>Название игры *</span>

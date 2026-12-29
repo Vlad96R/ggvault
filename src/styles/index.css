@@ -9451,6 +9451,21 @@ html[data-theme='light'] .admin-dlc-item {
   gap: 14px;
 }
 
+/* Генерация черновика игры нейросетью: строка запроса над формой */
+.ai-game-generate {
+  display: flex;
+  gap: 8px;
+}
+
+.ai-game-generate input {
+  flex: 1;
+  min-width: 0;
+}
+
+.ai-game-generate .btn {
+  white-space: nowrap;
+}
+
 /* Поле «Игра» в ассортименте: ввод фильтрует выпадающий список */
 .product-game-combo {
   position: relative;
