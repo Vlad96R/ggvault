@@ -101,8 +101,6 @@ const request = async (path, { method = 'GET', body, timeoutMs = DEFAULT_TIMEOUT
 
 export function StoreProvider({ children }) {
   const [cart, setCart] = useState(() => readStorage('ggvault.cart', []))
-  // Избранные игры: id из каталога, хранятся локально в localStorage
-  const [favorites, setFavorites] = useState(() => readStorage('ggvault.favorites', []))
   const [orders, setOrders] = useState([])
   // Избранные игры: список id с сервера, доступны только авторизованному
   const [favorites, setFavorites] = useState([])
@@ -1061,13 +1059,6 @@ export function StoreProvider({ children }) {
 
   const incrementChatUnread = useCallback(() => {
     setChatUnread((value) => value + 1)
-  }, [])
-
-  // Переключение игры в избранном: клик по сердечку на карточке
-  const toggleFavorite = useCallback((id) => {
-    setFavorites((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    )
   }, [])
 
   const value = {
