@@ -241,6 +241,8 @@ export default function Admin() {
   const [aiGameDeleteArm, setAiGameDeleteArm] = useState(false)
   // Поиск обоев в Steam по названию игры
   const [steamWallBusy, setSteamWallBusy] = useState(false)
+  // Улучшение текстов карточки нейросетью: описание и особенности в черновик формы
+  const [gameAiBusy, setGameAiBusy] = useState(false)
   // Скидки на игры: ручная установка и предложение нейросети
   const [discountGameId, setDiscountGameId] = useState('')
   const [discountPercent, setDiscountPercent] = useState('')
@@ -869,7 +871,6 @@ export default function Admin() {
   }
 
   // Улучшение текстов карточки нейросетью: описание и особенности в черновик формы
-  const [gameAiBusy, setGameAiBusy] = useState(false)
   const handleGameEditImproveTexts = async () => {
     if (!gameEdit) return
     setGameAiBusy(true)
