@@ -446,6 +446,8 @@ class Product(Base):
     label: Mapped[str | None] = mapped_column(String(120), nullable=True)
     price: Mapped[int] = mapped_column(Integer, default=0)
     old_price: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Скидка на товар в процентах: 0 — без скидки, клиенту цена отдаётся уже уценённой
+    discount: Mapped[int] = mapped_column(Integer, default=0)
     bonus: Mapped[int | None] = mapped_column(Integer, nullable=True)
     popular: Mapped[bool] = mapped_column(Boolean, default=False)
     # карточка товара (изображение) — data URL после сжатия на клиенте

@@ -86,6 +86,7 @@ const emptyGameForm = {
   firstAmount: '',
   firstLabel: '',
   firstPrice: '',
+  firstKeys: '',
 }
 
 // Фокус обрезки обоев: 9 позиций как CSS background-position
@@ -190,11 +191,16 @@ export default function Admin() {
     refreshKeyStock,
     addKeyStock,
     deleteKeyStock,
+    fetchSteamWallpaper,
+    setGameDiscount,
+    suggestGameDiscount,
     games,
     promos,
     ordersSyncedAt,
     chatRequests,
     replyChatRequest,
+    chatAiDraft,
+    improveGameTexts,
     chatFocusCode,
     clearChatFocus,
     generateGameDraft,
@@ -230,6 +236,18 @@ export default function Admin() {
   // Генерация черновика игры нейросетью: запрос админа и состояние запроса
   const [aiGamePrompt, setAiGamePrompt] = useState('')
   const [aiGameBusy, setAiGameBusy] = useState(false)
+  // Удаление игры в блоке нейросети: выбранный id и подтверждение вторым кликом
+  const [aiGameDeleteId, setAiGameDeleteId] = useState('')
+  const [aiGameDeleteArm, setAiGameDeleteArm] = useState(false)
+  // Поиск обоев в Steam по названию игры
+  const [steamWallBusy, setSteamWallBusy] = useState(false)
+  // Скидки на игры: ручная установка и предложение нейросети
+  const [discountGameId, setDiscountGameId] = useState('')
+  const [discountPercent, setDiscountPercent] = useState('')
+  const [discountBusy, setDiscountBusy] = useState(false)
+  const [discountAiPrompt, setDiscountAiPrompt] = useState('')
+  const [discountAiBusy, setDiscountAiBusy] = useState(false)
+  const [discountSuggestion, setDiscountSuggestion] = useState(null)
   // Редактирование и удаление существующих игр (только админ)
   const [gameListQuery, setGameListQuery] = useState('')
   const [gameEdit, setGameEdit] = useState(null)
@@ -338,6 +356,8 @@ export default function Admin() {
   const [chatReplyText, setChatReplyText] = useState('')
   const [chatReplyError, setChatReplyError] = useState('')
   const [chatReplyPending, setChatReplyPending] = useState(false)
+  // Черновик ответа нейросети: одна кнопка на открытую форму за раз
+  const [chatAiBusy, setChatAiBusy] = useState(false)
 
   useEffect(() => {
     if (!promoDeleteArm) return undefined
@@ -474,6 +494,20 @@ export default function Admin() {
       .finally(() => setChatReplyPending(false))
   }
 
+  // Черновик ответа от нейросети: подставляется в поле — оператор правит и шлёт
+  const requestChatAiDraft = async (entry) => {
+    setChatAiBusy(true)
+    try {
+      const draft = await chatAiDraft(entry.id)
+      setChatReplyText(draft)
+      setChatReplyError('')
+    } catch (error) {
+      setChatReplyError(error.message)
+    } finally {
+      setChatAiBusy(false)
+    }
+  }
+
   const counts = useMemo(() => {
     const next = {
       all: orders.length,
@@ -555,6 +589,28 @@ export default function Admin() {
   const keyGames = useMemo(
     () => games.filter((game) => game.products?.some((product) => product.type === 'key')),
     [games],
+  )
+
+  // Свободные ключи по каждой игре — для сигнала «пул кончается»
+  const availableKeysByGame = useMemo(() => {
+    const counts = {}
+    for (const entry of keyStock) {
+      if (entry.status !== 'available') continue
+      counts[entry.gameId] = (counts[entry.gameId] || 0) + 1
+    }
+    return counts
+  }, [keyStock])
+
+  // Игры с товаром-ключом, у которых свободных ключей не осталось или ≤3
+  const lowKeyGames = useMemo(
+    () =>
+      keyGames
+        .map((game) => ({
+          game,
+          available: availableKeysByGame[game.id] ?? 0,
+        }))
+        .filter(({ available }) => available <= 3),
+    [keyGames, availableKeysByGame],
   )
 
   if (!user || !isStaffRole(user.role)) return null
@@ -713,6 +769,8 @@ export default function Admin() {
         ...prev,
         title: draft.title ?? prev.title,
         emoji: draft.emoji || prev.emoji,
+        wallpaper: draft.wallpaper || prev.wallpaper,
+        wallpaperFocus: draft.wallpaper ? '50% 50%' : prev.wallpaperFocus,
         currency: draft.currency ?? prev.currency,
         genres:
           Array.isArray(draft.genres) && draft.genres.length
@@ -736,12 +794,33 @@ export default function Admin() {
       }))
       setGameErrors({})
       setAiGamePrompt('')
-      pushToast('Черновик готов — проверьте поля и добавьте обои')
+      // Черновик заполняет форму — открываем её для проверки и сохранения
+      setGameCreateOpen(true)
+      pushToast(
+        draft.wallpaper
+          ? 'Черновик готов, обои подтянуты из Steam — проверьте поля'
+          : 'Черновик готов — проверьте поля и добавьте обои',
+      )
     } catch (error) {
       pushToast(error.message, 'error')
     } finally {
       setAiGameBusy(false)
     }
+  }
+
+  // Удаление игры из блока нейросети: тот же removeGame с подтверждением
+  const handleAiGameDelete = async () => {
+    const game = games.find((item) => item.id === aiGameDeleteId)
+    if (!game) {
+      pushToast('Выберите игру для удаления', 'error')
+      return
+    }
+    if (!aiGameDeleteArm) {
+      setAiGameDeleteArm(true)
+      return
+    }
+    setAiGameDeleteArm(false)
+    await removeGame(game)
   }
 
   // Обои игры: выбирается файл или перетаскивается в зону, сжимается до data URL
@@ -755,6 +834,107 @@ export default function Admin() {
   }
 
   const clearGameWallpaper = () => updateGameField('wallpaper', '')
+
+  // Обои из Steam по названию игры — и для новой игры, и для редактирования
+  const findSteamWallpaper = async (title, apply) => {
+    const name = (title || '').trim()
+    if (!name) {
+      pushToast('Сначала укажите название игры', 'error')
+      return
+    }
+    setSteamWallBusy(true)
+    try {
+      const wallpaper = await fetchSteamWallpaper(name)
+      apply(wallpaper)
+      pushToast('Обои найдены в Steam')
+    } catch (error) {
+      pushToast(error.message, 'error')
+    } finally {
+      setSteamWallBusy(false)
+    }
+  }
+
+  const handleGameSteamWallpaper = () =>
+    findSteamWallpaper(gameForm.title, (wallpaper) => {
+      updateGameField('wallpaper', wallpaper)
+      updateGameField('wallpaperFocus', '50% 50%')
+    })
+
+  const handleGameEditSteamWallpaper = () => {
+    if (!gameEdit) return
+    findSteamWallpaper(gameEdit.form.title, (wallpaper) => {
+      updateGameEditField('wallpaper', wallpaper)
+      updateGameEditField('wallpaperFocus', '50% 50%')
+    })
+  }
+
+  // Улучшение текстов карточки нейросетью: описание и особенности в черновик формы
+  const [gameAiBusy, setGameAiBusy] = useState(false)
+  const handleGameEditImproveTexts = async () => {
+    if (!gameEdit) return
+    setGameAiBusy(true)
+    try {
+      const result = await improveGameTexts({
+        title: gameEdit.form.title,
+        description: gameEdit.form.description,
+        features: gameEdit.form.features
+          .split('\n')
+          .map((line) => line.trim())
+          .filter(Boolean),
+      })
+      if (result.description) updateGameEditField('description', result.description)
+      if (result.features?.length) updateGameEditField('features', result.features.join('\n'))
+      pushToast('Тексты обновлены — проверьте и сохраните игру')
+    } catch (error) {
+      pushToast(error.message, 'error')
+    } finally {
+      setGameAiBusy(false)
+    }
+  }
+
+  // Скидка на игру: процент 0 снимает скидку со всех товаров
+  const applyGameDiscount = async (gameId, percent) => {
+    if (!gameId) {
+      pushToast('Выберите игру', 'error')
+      return
+    }
+    setDiscountBusy(true)
+    try {
+      const game = await setGameDiscount(gameId, percent)
+      pushToast(
+        percent > 0
+          ? `Скидка ${percent}% поставлена на «${game.title}»`
+          : `Скидка с «${game.title}» снята`,
+      )
+      setDiscountPercent('')
+      setDiscountSuggestion(null)
+    } catch (error) {
+      pushToast(error.message, 'error')
+    } finally {
+      setDiscountBusy(false)
+    }
+  }
+
+  // Нейросеть подбирает игру и процент под описание акции — применяет смена
+  const requestDiscountSuggestion = async () => {
+    const prompt = discountAiPrompt.trim()
+    if (prompt.length < 3) {
+      pushToast('Опишите акцию хотя бы парой слов', 'error')
+      return
+    }
+    setDiscountAiBusy(true)
+    try {
+      const suggestion = await suggestGameDiscount(prompt)
+      setDiscountSuggestion(suggestion)
+      setDiscountGameId(suggestion.gameId)
+      setDiscountPercent(String(suggestion.percent))
+      setDiscountAiPrompt('')
+    } catch (error) {
+      pushToast(error.message, 'error')
+    } finally {
+      setDiscountAiBusy(false)
+    }
+  }
 
   const handleGameEditWallpaper = async (file) => {
     if (!gameEdit || !file) return
@@ -951,6 +1131,24 @@ export default function Admin() {
         ],
       })
       pushToast(`Игра «${game.title}» добавлена (id: ${game.id})`)
+      // Ключи из формы сразу уходят в пул CD-ключей новой игры
+      const keysText = gameForm.firstKeys.trim()
+      if (gameForm.firstType === 'key' && keysText) {
+        try {
+          const stock = await addKeyStock({ gameId: game.id, codes: keysText })
+          const skipped = stock.skipped?.length ?? 0
+          pushToast(
+            skipped > 0
+              ? `Ключей загружено: ${stock.added}, пропущено дублей: ${skipped}`
+              : `Ключей загружено в пул: ${stock.added}`,
+          )
+        } catch (keysError) {
+          pushToast(
+            `Игра добавлена, но ключи не загрузились: ${keysError.message}. Загрузите их на вкладке «Ключи»`,
+            'error',
+          )
+        }
+      }
       setGameForm(emptyGameForm)
       setGameGenreDraft('')
       setGameErrors({})
@@ -988,6 +1186,24 @@ export default function Admin() {
     setGameEditDlcErrors({})
     setGameEditDlcDeleteArm(null)
     setGameDeleteArm(null)
+  }
+
+  // Дублирование игры: карточка и первый товар уходят в форму добавления
+  const startDuplicateGame = (game) => {
+    const product = game.products?.[0]
+    setGameForm({
+      ...emptyGameForm,
+      ...gameToEditForm(game),
+      firstType: product?.type || 'currency',
+      firstAmount:
+        product?.type === 'currency' && product?.amount != null ? String(product.amount) : '',
+      firstLabel: product?.label || '',
+      firstPrice: product?.price != null ? String(product.price) : '',
+      firstKeys: '',
+    })
+    setGameGenreDraft('')
+    setGameErrors({})
+    setGameCreateOpen(true)
   }
 
   // Закрытие редактора игры вместе с черновиком DLC-формы
@@ -2606,6 +2822,15 @@ export default function Admin() {
                                   <button
                                     type="button"
                                     className="btn btn-ghost btn-sm"
+                                    onClick={() => requestChatAiDraft(entry)}
+                                    disabled={chatAiBusy || chatReplyPending}
+                                  >
+                                    <Icon name="sparkles" size={13} />
+                                    {chatAiBusy ? 'Придумываем…' : 'Черновик от ИИ'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="btn btn-ghost btn-sm"
                                     onClick={resetChatReply}
                                     disabled={chatReplyPending}
                                   >
@@ -2759,6 +2984,20 @@ export default function Admin() {
                 </span>
               </div>
 
+              {lowKeyGames.length > 0 && (
+                <div className="key-stock-warning">
+                  <b>Ключи кончаются:</b>
+                  <ul>
+                    {lowKeyGames.map(({ game, available }) => (
+                      <li key={game.id}>
+                        {game.emoji} {game.title} —{' '}
+                        {available > 0 ? `осталось ${available} шт.` : 'пул пуст'}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
               <div className="admin-catalog-grid">
                 <form className="admin-catalog-form" onSubmit={submitKeyStock} noValidate>
                   <h3>Загрузить ключи</h3>
@@ -2775,7 +3014,7 @@ export default function Admin() {
                       <option value="">Выберите игру…</option>
                       {keyGames.map((game) => (
                         <option key={game.id} value={game.id}>
-                          {game.title}
+                          {game.title} — {availableKeysByGame[game.id] ?? 0} свободно
                         </option>
                       ))}
                     </select>
@@ -3064,6 +3303,186 @@ export default function Admin() {
                 <span className="step-chip">{staffRoles[user.role]}</span>
               </div>
 
+              <form
+                className="admin-catalog-form countdown-admin-form"
+                onSubmit={(event) => {
+                  event.preventDefault()
+                  handleAiGameGenerate()
+                }}
+                noValidate
+              >
+                <h3>Добавление нейросетью</h3>
+                <p className="muted">
+                  Опишите игру — черновик с описанием, ценами и обоями из Steam заполнит форму
+                  добавления, останется проверить и сохранить
+                </p>
+                <div className="ai-game-generate">
+                  <input
+                    value={aiGamePrompt}
+                    onChange={(event) => setAiGamePrompt(event.target.value)}
+                    placeholder="Опишите игру, например: Genshin Impact, кристаллы происхождения"
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') {
+                        event.preventDefault()
+                        handleAiGameGenerate()
+                      }
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={handleAiGameGenerate}
+                    disabled={aiGameBusy}
+                  >
+                    {aiGameBusy ? 'Генерируем…' : 'Сгенерировать нейросетью'}
+                  </button>
+                </div>
+                {isAdmin && (
+                  <div className="ai-game-delete">
+                    <label className="field">
+                      <span>Удалить игру из каталога</span>
+                      <select
+                        className="admin-select"
+                        value={aiGameDeleteId}
+                        onChange={(event) => {
+                          setAiGameDeleteId(event.target.value)
+                          setAiGameDeleteArm(false)
+                        }}
+                      >
+                        <option value="">— выберите игру —</option>
+                        {games.map((game) => (
+                          <option key={game.id} value={game.id}>
+                            {game.emoji} {game.title} ({game.id})
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <button
+                      type="button"
+                      className={`btn btn-sm ${aiGameDeleteArm ? 'btn-danger' : 'btn-ghost'}`}
+                      onClick={handleAiGameDelete}
+                      disabled={gameListBusy || !aiGameDeleteId}
+                    >
+                      <Icon name="trash" size={14} />
+                      {aiGameDeleteArm ? 'Точно удалить' : 'Удалить'}
+                    </button>
+                  </div>
+                )}
+              </form>
+
+              <form
+                className="admin-catalog-form countdown-admin-form"
+                onSubmit={(event) => {
+                  event.preventDefault()
+                  applyGameDiscount(discountGameId, Math.max(0, Math.min(70, Number(discountPercent) || 0)))
+                }}
+                noValidate
+              >
+                <h3>Скидки на игры</h3>
+                <p className="muted">
+                  Скидка уценивает все товары игры — базовая цена показывается зачёркнутой
+                </p>
+                <div className="ai-game-generate">
+                  <input
+                    value={discountAiPrompt}
+                    onChange={(event) => setDiscountAiPrompt(event.target.value)}
+                    placeholder="Опишите акцию, например: новогодняя скидка на Cyberpunk"
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') {
+                        event.preventDefault()
+                        requestDiscountSuggestion()
+                      }
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={requestDiscountSuggestion}
+                    disabled={discountAiBusy}
+                  >
+                    {discountAiBusy ? 'Придумываем…' : 'Предложить нейросетью'}
+                  </button>
+                </div>
+                {discountSuggestion && (
+                  <div className="discount-suggestion">
+                    <b>
+                      {discountSuggestion.emoji} {discountSuggestion.title} — −
+                      {discountSuggestion.percent}%
+                    </b>
+                    {discountSuggestion.comment && <p className="muted">{discountSuggestion.comment}</p>}
+                    <div className="admin-chat-actions">
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        onClick={() =>
+                          applyGameDiscount(discountSuggestion.gameId, discountSuggestion.percent)
+                        }
+                        disabled={discountBusy}
+                      >
+                        Применить
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => setDiscountSuggestion(null)}
+                        disabled={discountBusy}
+                      >
+                        Отмена
+                      </button>
+                    </div>
+                  </div>
+                )}
+                <div className="ai-game-delete">
+                  <label className="field">
+                    <span>Игра</span>
+                    <select
+                      className="admin-select"
+                      value={discountGameId}
+                      onChange={(event) => setDiscountGameId(event.target.value)}
+                    >
+                      <option value="">— выберите игру —</option>
+                      {games.map((game) => (
+                        <option key={game.id} value={game.id}>
+                          {game.emoji} {game.title}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="field">
+                    <span>Скидка, %</span>
+                    <input
+                      type="number"
+                      min="0"
+                      max="70"
+                      value={discountPercent}
+                      onChange={(event) => setDiscountPercent(event.target.value)}
+                      placeholder="30"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={() =>
+                      applyGameDiscount(
+                        discountGameId,
+                        Math.max(0, Math.min(70, Number(discountPercent) || 0)),
+                      )
+                    }
+                    disabled={discountBusy || !discountGameId}
+                  >
+                    Поставить скидку
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => applyGameDiscount(discountGameId, 0)}
+                    disabled={discountBusy || !discountGameId}
+                  >
+                    Убрать скидку
+                  </button>
+                </div>
+              </form>
+
               <div className="admin-catalog-form admin-entity-list">
                 <div className="admin-entity-head">
                   <h3>Игры в каталоге ({games.length})</h3>
@@ -3104,6 +3523,14 @@ export default function Admin() {
                               disabled={gameListBusy}
                             >
                               <Icon name="eye" size={14} /> Редактировать
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-ghost btn-sm"
+                              onClick={() => startDuplicateGame(game)}
+                              disabled={gameListBusy}
+                            >
+                              <Icon name="plus" size={14} /> Дублировать
                             </button>
                             {gameDeleteArm === game.id ? (
                               <>
@@ -4121,27 +4548,6 @@ export default function Admin() {
               </button>
             </header>
             <div className="order-modal-body">
-              <div className="ai-game-generate">
-                <input
-                  value={aiGamePrompt}
-                  onChange={(event) => setAiGamePrompt(event.target.value)}
-                  placeholder="Опишите игру, например: Genshin Impact, кристаллы происхождения"
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter') {
-                      event.preventDefault()
-                      handleAiGameGenerate()
-                    }
-                  }}
-                />
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={handleAiGameGenerate}
-                  disabled={aiGameBusy}
-                >
-                  {aiGameBusy ? 'Генерируем…' : 'Сгенерировать нейросетью'}
-                </button>
-              </div>
                   <div className="form-grid">
                     <label className={`field${gameErrors.title ? ' has-error' : ''}`}>
                       <span>Название игры *</span>
@@ -4173,6 +4579,15 @@ export default function Admin() {
                         label="Загрузить обои"
                         hint="Фон страницы игры — можно перетащить файл, сжимается автоматически"
                       />
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={handleGameSteamWallpaper}
+                        disabled={steamWallBusy}
+                      >
+                        <Icon name="sparkles" size={14} />
+                        {steamWallBusy ? 'Ищем в Steam…' : 'Найти обои в Steam'}
+                      </button>
                       {gameForm.wallpaper && (
                         <div className="focus-row">
                           <small>Какая часть обоев важнее:</small>
@@ -4229,17 +4644,36 @@ export default function Admin() {
                         </label>
                       </>
                     ) : (
-                      <label className={`field${gameErrors.firstLabel ? ' has-error' : ''}`}>
-                        <span>Название товара *</span>
-                        <input
-                          value={gameForm.firstLabel}
-                          onChange={(event) => updateGameField('firstLabel', event.target.value)}
-                          placeholder="Стартовый набор"
-                        />
-                        {gameErrors.firstLabel ? (
-                          <small className="field-error">{gameErrors.firstLabel}</small>
+                      <>
+                        <label className={`field${gameErrors.firstLabel ? ' has-error' : ''}`}>
+                          <span>Название товара *</span>
+                          <input
+                            value={gameForm.firstLabel}
+                            onChange={(event) => updateGameField('firstLabel', event.target.value)}
+                            placeholder="Стартовый набор"
+                          />
+                          {gameErrors.firstLabel ? (
+                            <small className="field-error">{gameErrors.firstLabel}</small>
+                          ) : null}
+                        </label>
+                        {gameForm.firstType === 'key' ? (
+                          <label className="field">
+                            <span>CD-ключи</span>
+                            <textarea
+                              rows={5}
+                              value={gameForm.firstKeys}
+                              onChange={(event) => updateGameField('firstKeys', event.target.value)}
+                              placeholder={'STEAM-XXXXX-XXXXX\nSTEAM-YYYYY-YYYYY'}
+                              maxLength={50000}
+                              disabled={gameBusy}
+                            />
+                            <small>
+                              Необязательно: ключи можно загрузить и позже на вкладке «Ключи». По
+                              одному в строке или через запятую — они сразу попадут в пул игры.
+                            </small>
+                          </label>
                         ) : null}
-                      </label>
+                      </>
                     )}
 
                     <div className={`field${gameErrors.genres ? ' has-error' : ''}`}>
@@ -4635,6 +5069,21 @@ export default function Admin() {
                   />
                 </label>
 
+                <div className="ai-improve-row">
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => handleGameEditImproveTexts()}
+                    disabled={gameAiBusy}
+                  >
+                    <Icon name="sparkles" size={13} />
+                    {gameAiBusy ? 'Придумываем…' : 'Улучшить тексты нейросетью'}
+                  </button>
+                  <small className="muted">
+                    Описание и особенности перепишутся — правьте и сохраняйте
+                  </small>
+                </div>
+
                 <label className="field promo-label-wide">
                   <span>Особенности — по одной в строке</span>
                   <textarea
@@ -4653,6 +5102,15 @@ export default function Admin() {
                     label="Загрузить обои"
                     hint="Фон страницы игры — можно перетащить файл, сжимается автоматически"
                   />
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={handleGameEditSteamWallpaper}
+                    disabled={steamWallBusy}
+                  >
+                    <Icon name="sparkles" size={14} />
+                    {steamWallBusy ? 'Ищем в Steam…' : 'Найти обои в Steam'}
+                  </button>
                   {gameEdit.form.wallpaper && (
                     <div className="focus-row">
                       <small>Какая часть обоев важнее:</small>

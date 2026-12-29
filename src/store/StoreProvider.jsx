@@ -865,6 +865,12 @@ export function StoreProvider({ children }) {
     setKeyStock((prev) => prev.filter((entry) => entry.id !== String(id)))
   }, [])
 
+  // Обложка игры из Steam как data URL — для кнопки «Найти обои» в форме игры
+  const fetchSteamWallpaper = useCallback(async (title) => {
+    const data = await request(`/steam-wallpaper?title=${encodeURIComponent(title)}`)
+    return data.wallpaper
+  }, [])
+
   const register = useCallback(async ({ name, email, password, captcha }) => {
     const normalized = normalizeEmail(email)
     if (!normalized) {
@@ -1066,6 +1072,39 @@ export function StoreProvider({ children }) {
     })
   }, [])
 
+  // Черновик ответа оператора на обращение из чата
+  const chatAiDraft = useCallback(async (code) => {
+    const data = await request('/chat/ai-draft', { method: 'POST', body: { code } })
+    return data.draft
+  }, [])
+
+  // Улучшенные тексты карточки игры: описание и преимущества
+  const improveGameTexts = useCallback(async ({ title, description, features }) => {
+    return request('/games/ai-improve', {
+      method: 'POST',
+      body: { title, description, features },
+    })
+  }, [])
+
+  // Скидка на все товары игры в процентах (0 — убрать скидку)
+  const setGameDiscount = useCallback(async (gameId, percent) => {
+    const data = await request(`/games/${gameId}/discount`, {
+      method: 'POST',
+      body: { percent },
+    })
+    setGames((prev) => prev.map((game) => (game.id === gameId ? data.game : game)))
+    return data.game
+  }, [])
+
+  // Предложение нейросети: какая игра и какой процент скидки под акцию
+  const suggestGameDiscount = useCallback(async (prompt) => {
+    const data = await request('/discounts/ai-suggest', {
+      method: 'POST',
+      body: { prompt },
+    })
+    return data.suggestion
+  }, [])
+
   const incrementChatUnread = useCallback(() => {
     setChatUnread((value) => value + 1)
   }, [])
@@ -1146,6 +1185,7 @@ export function StoreProvider({ children }) {
     refreshKeyStock: syncKeyStock,
     addKeyStock,
     deleteKeyStock,
+    fetchSteamWallpaper,
     reviews,
     reviewsTotal,
     refreshReviews: syncReviews,
@@ -1170,6 +1210,10 @@ export function StoreProvider({ children }) {
     incrementChatUnread,
     recommendGames,
     generateGameDraft,
+    chatAiDraft,
+    improveGameTexts,
+    setGameDiscount,
+    suggestGameDiscount,
   }
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>

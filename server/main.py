@@ -356,6 +356,13 @@ def unique_product_id_db(db: DBSession, game: Game, item: "ProductInput") -> str
     return unique_candidate(f"{game.id}-{base}", taken)
 
 
+def product_effective_price(product: Product) -> int:
+    """Цена товара со скидкой: базовая цена минус процент скидки."""
+    if product.discount:
+        return max(1, round(product.price * (100 - product.discount) / 100))
+    return product.price
+
+
 def product_to_dict(product: Product) -> dict[str, Any]:
     """dict товара в формате каталога: ключи совпадают с JSON-сидом."""
     result: dict[str, Any] = {"id": product.id, "type": product.type}
@@ -365,8 +372,11 @@ def product_to_dict(product: Product) -> dict[str, Any]:
             result["bonus"] = product.bonus
     if product.label:
         result["label"] = product.label
-    result["price"] = product.price
-    if product.old_price:
+    result["price"] = product_effective_price(product)
+    # Со скидкой базовая цена показывается зачёркнутой вместо ручной oldPrice
+    if product.discount and product_effective_price(product) < product.price:
+        result["oldPrice"] = product.price
+    elif product.old_price:
         result["oldPrice"] = product.old_price
     if product.popular:
         result["popular"] = True
@@ -423,6 +433,8 @@ class ProductInput(BaseModel):
     label: str | None = Field(default=None, max_length=120)
     price: int = Field(ge=1, le=PRICE_MAX)
     oldPrice: int | None = Field(default=None, ge=1, le=PRICE_MAX)
+    # Скидка в процентах: клиенту отдаётся уценённая цена, базовая — зачёркнутая
+    discount: int = Field(default=0, ge=0, le=70)
     bonus: int | None = Field(default=None, ge=0, le=AMOUNT_MAX)
     popular: bool = False
     # карточка товара: data URL сжатого на клиенте изображения
@@ -1191,6 +1203,17 @@ AI_SUPPORT_PROMPT = """Ты — поддержка интернет-магази
 Не выдумывай статусы заказов, суммы и сроки — используй только контекст ниже.
 Если вопрос требует ручной проверки, предложи клиенту написать оператору."""
 
+# Вариант для черновика оператору: отвечает не клиенту, а готовый текст оператору
+AI_OPERATOR_DRAFT_PROMPT = """Ты — поддержка интернет-магазина игровой валюты GGVAULT.
+Составь черновик ответа оператора на обращение клиента: пиши готовым сообщением
+от лица поддержки, кратко, вежливо и только на русском языке.
+Не задавай встречных вопросов, если ответ можно дать по контексту заказа ниже.
+Никогда не проси пароль, коды из SMS или полные данные банковской карты.
+Не обещай возврат денег: его рассматривает оператор.
+Не выдумывай статусы заказов, суммы и сроки — используй только контекст ниже.
+Если данных не хватает, попроси оператора уточнить их у клиента в квадратных скобках.
+Пиши обычным текстом без markdown."""
+
 # Формат ответа действует даже при кастомном промпте подключения: чат и подбор
 # игр показывают текст как есть, без рендеринга markdown
 AI_FORMAT_RULE = (
@@ -1251,7 +1274,8 @@ def build_catalog_digest(games: list[Game]) -> list[dict[str, Any]]:
     """Компактное описание каталога для системного сообщения нейросети."""
     digest: list[dict[str, Any]] = []
     for game in games:
-        prices = [product.price for product in game.products]
+        # Нейросеть видит цены уже со скидкой — рекомендует по реальной цене
+        prices = [product_effective_price(product) for product in game.products]
         digest.append(
             {
                 "id": game.id,
@@ -1325,8 +1349,9 @@ AI_GAME_GENERATE_TIMEOUT = 90  # длинный ответ генерирует�
 
 AI_GAME_GENERATE_PROMPT = """Ты — помощник администратора интернет-магазина GGVAULT: составляешь черновик карточки игры по запросу.
 Отвечай СТРОГО одним валидным JSON без markdown и текста вокруг, по схеме:
-{"title": "Название (латиницей)", "emoji": "один эмодзи", "currency": "название валюты или пусто", "category": "категория по-русски", "genres": ["жанры по-русски"], "platform": "платформы через · ", "description": "описание до 500 символов по-русски", "features": ["1-5 преимуществ по-русски"], "accentA": "#RRGGBB", "accentB": "#RRGGBB", "products": [{"type": "currency|subscription|skin|boost|key|dlc", "amount": 1000, "label": "название товара", "price": 749}]}
+{"title": "Название (латиницей)", "emoji": "один эмодзи", "currency": "название валюты или пусто", "category": "категория по-русски", "genres": ["жанры по-русски"], "platform": "платформы через · ", "releaseYear": 2024, "releaseStatus": "released|preorder", "description": "описание до 500 символов по-русски", "features": ["1-5 преимуществ по-русски"], "accentA": "#RRGGBB", "accentB": "#RRGGBB", "products": [{"type": "currency|subscription|skin|boost|key|dlc", "amount": 1000, "label": "название товара", "price": 749}]}
 Правила:
+- releaseYear — год выпуска (число), для ещё не вышедших — ожидаемый год; releaseStatus — "released" для вышедших игр, "preorder" для ещё не вышедших;
 - products — 1-3 реалистичных товара с ценами в рублях: для type=currency заполняй amount (число) и не заполняй label; для остальных типов заполняй label и не заполняй amount;
 - currency пусто, если игра не торгует валютой;
 - category и genres — по-русски, title — как в официальном названии игры;
@@ -1338,29 +1363,38 @@ class AiGameNotFoundError(Exception):
     """Нейросеть сообщила, что такой игры не существует."""
 
 
-def parse_ai_game_draft(raw: str) -> dict[str, Any]:
-    """Достаёт черновик игры из ответа модели.
+def extract_ai_json(raw: str) -> dict[str, Any]:
+    """Терпимый разбор ответа модели: срезаем ``` и пояснения, берём объект.
 
-    Тот же терпимый разбор, что у подбора игр: модель может обернуть JSON
-    в ```...``` или добавить пояснения вокруг — срезаем ограждения и берём
-    первый объект. Разобрать не удалось — ValueError, клиенту уйдёт 502.
+    Разобрать не удалось — ValueError, клиенту уйдёт 502.
     """
     text = raw.strip()
     fenced = re.search(r"```(?:json)?\s*(.+?)\s*```", text, re.DOTALL)
     if fenced:
         text = fenced.group(1)
+    data: Any = None
     try:
         data = json.loads(text)
     except ValueError:
         candidate = re.search(r"\{.*\}", text, re.DOTALL)
-        if not candidate:
-            raise ValueError("в ответе нейросети нет JSON") from None
-        try:
-            data = json.loads(candidate.group(0))
-        except ValueError:
-            raise ValueError("в ответе нейросети нет валидного JSON") from None
+        if candidate:
+            try:
+                data = json.loads(candidate.group(0))
+            except ValueError:
+                pass
     if not isinstance(data, dict):
-        raise ValueError("нейросеть вернула не объект")
+        raise ValueError("в ответе нейросети нет валидного JSON") from None
+    return data
+
+
+def parse_ai_game_draft(raw: str) -> dict[str, Any]:
+    """Достаёт черновик игры из ответа модели.
+
+    Тот же терпимый разбор, что у подбора игр: модель может обернуть JSON
+    в ```...``` или добавить пояснения вокруг — срезаем ограждения и берём
+    первый объект.
+    """
+    data = extract_ai_json(raw)
 
     # Модель по правилам промпта отказывается выдумывать несуществующие игры
     if data.get("exists") is False or (
@@ -1396,6 +1430,63 @@ def parse_ai_game_draft(raw: str) -> dict[str, Any]:
         raise ValueError("нейросеть не вернула ни одного товара с ценой")
     draft["products"] = cleaned
     return draft
+
+
+# Обои из Steam: публичный поиск без ключа + CDN-обложка header.jpg.
+# Ошибка загрузки не должна ломать черновик — обои тогда ставит админ вручную.
+STEAM_SEARCH_URL = "https://store.steampowered.com/api/storesearch/"
+STEAM_HEADER_URL = "https://cdn.cloudflare.steamstatic.com/steam/apps/{appid}/header.jpg"
+STEAM_WALLPAPER_MAX_BYTES = 400_000  # data URL обоев на клиенте ограничен 500 000
+
+
+def fetch_steam_wallpaper(title: str) -> str:
+    """Скачивает обложку игры из Steam и возвращает data URL для обоев.
+
+    Ищем по названию в публичном поиске Steam, берём наиболее близкое
+    совпадение и тянем header.jpg с CDN. Не нашли или не скачали — пусто.
+    """
+    term = title.strip()
+    if not term:
+        return ""
+    try:
+        from urllib.parse import quote
+
+        search_url = f"{STEAM_SEARCH_URL}?term={quote(term)}&cc=us&l=en"
+        request = urllib_request.Request(search_url, headers={"Accept": "application/json"})
+        with urllib_request.urlopen(request, timeout=10) as response:
+            data = json.loads(response.read(200_000).decode("utf-8", errors="replace"))
+        items = data.get("items") if isinstance(data, dict) else None
+        if not isinstance(items, list):
+            return ""
+        lowered = term.lower()
+        appid = next(
+            (
+                item["id"]
+                for item in items
+                if isinstance(item, dict)
+                and isinstance(item.get("id"), int)
+                and str(item.get("name", "")).strip().lower() == lowered
+            ),
+            None,
+        )
+        # Точного совпадения нет — пробуем первое, модель могла дать чуть иное название
+        if appid is None:
+            first = next(
+                (item for item in items if isinstance(item, dict) and isinstance(item.get("id"), int)),
+                None,
+            )
+            appid = first.get("id") if first else None
+        if appid is None:
+            return ""
+        image_url = STEAM_HEADER_URL.format(appid=appid)
+        request = urllib_request.Request(image_url, headers={"Accept": "image/jpeg"})
+        with urllib_request.urlopen(request, timeout=15) as response:
+            payload = response.read(STEAM_WALLPAPER_MAX_BYTES + 1)
+        if len(payload) > STEAM_WALLPAPER_MAX_BYTES:
+            return ""
+        return "data:image/jpeg;base64," + base64.b64encode(payload).decode("ascii")
+    except (urllib_error.URLError, TimeoutError, OSError, ValueError):
+        return ""
 
 
 def get_active_ai_connection(db: DBSession) -> AiConnection | None:
@@ -2021,7 +2112,7 @@ def create_order(
                     "field": "items",
                 },
             )
-        price = product.price
+        price = product_effective_price(product)  # со скидкой игры, если есть
         subtotal += price * item.qty
         order_items.append(
             {
@@ -3074,6 +3165,7 @@ def create_game(
                 label=(item.label or "").strip() or None,
                 price=item.price,
                 old_price=item.oldPrice,
+                discount=item.discount,
                 bonus=item.bonus if item.type == "currency" else None,
                 popular=item.popular,
                 paused=item.paused,
@@ -3104,6 +3196,7 @@ def create_game_product(
         label=(payload.label or "").strip() or None,
         price=payload.price,
         old_price=payload.oldPrice,
+        discount=payload.discount,
         bonus=payload.bonus if payload.type == "currency" else None,
         popular=payload.popular,
         image=payload.image,
@@ -3362,6 +3455,11 @@ def ai_generate_game(
         draft = parse_ai_game_draft(reply)
         # Валидируем схемой создания игры: все ограничения полей и товаров уже там
         game_input = GameCreateInput.model_validate(draft)
+        # Обои нейросеть не рисует — подтягиваем обложку из Steam (неуспех не мешает черновику)
+        if not game_input.wallpaper:
+            wallpaper = fetch_steam_wallpaper(game_input.title)
+            if wallpaper:
+                game_input = game_input.model_copy(update={"wallpaper": wallpaper})
     except AiGameNotFoundError:
         raise HTTPException(
             status_code=404,
@@ -3375,6 +3473,248 @@ def ai_generate_game(
             detail={"message": "Нейросеть вернула некорректные данные — попробуйте другой запрос"},
         ) from None
     return {"draft": game_input.model_dump(), "model": connection.model_id}
+
+
+@app.get("/api/steam-wallpaper")
+def steam_wallpaper(
+    title: str,
+    user: User = Depends(require_staff),
+) -> dict[str, str]:
+    """Обложка игры из Steam как data URL — для ручного добавления игры."""
+    wallpaper = fetch_steam_wallpaper(title)
+    if not wallpaper:
+        raise HTTPException(
+            status_code=404,
+            detail={"message": "Обложка не найдена — загрузите файл вручную"},
+        )
+    return {"wallpaper": wallpaper}
+
+
+class ChatAiDraftInput(BaseModel):
+    """Обращение, для которого оператор просит черновик ответа."""
+
+    code: str = Field(min_length=2, max_length=20)
+
+
+@app.post("/api/chat/ai-draft")
+def chat_ai_draft(
+    payload: ChatAiDraftInput,
+    user: User = Depends(require_support),
+    db: DBSession = Depends(get_db),
+) -> dict[str, str]:
+    """Черновик ответа оператора на обращение из чата.
+
+    Отправляет ответ всё равно оператор: нейросеть только предлагает текст,
+    оператор правит его в форме и публикует. Заказ клиента подставляется
+    в контекст независимо от того, кто запросил черновик.
+    """
+    connection = get_active_ai_connection(db)
+    if connection is None:
+        raise HTTPException(
+            status_code=503,
+            detail={"message": "Нейросеть не подключена — добавьте её в панели управления"},
+        )
+    chat = db.scalar(
+        select(ChatRequest).where(ChatRequest.code == payload.code.strip().upper())
+    )
+    if chat is None:
+        raise HTTPException(status_code=404, detail={"message": "Обращение не найдено"})
+
+    messages: list[dict[str, str]] = [
+        {"role": "system", "content": AI_OPERATOR_DRAFT_PROMPT},
+        {"role": "system", "content": AI_FORMAT_RULE},
+    ]
+    order_code = (chat.order_code or "").strip().upper() or None
+    if order_code:
+        order = db.scalar(select(Order).where(Order.code == order_code))
+        if order:
+            status = AI_ORDER_STATUS_LABELS.get(order.status, order.status)
+            messages.append(
+                {
+                    "role": "system",
+                    "content": f"Заказ {order.code}: статус {status}, сумма {order.total} руб.",
+                }
+            )
+    if chat.email:
+        messages.append({"role": "system", "content": f"E-mail клиента: {chat.email}"})
+    messages.append({"role": "user", "content": chat.text.strip()})
+
+    reply = request_ai_reply(connection, messages)
+    # Поле ответа на клиенте ограничено 1000 символами — обрежем сразу
+    return {"draft": strip_markdown(reply)[:CHAT_TEXT_MAX]}
+
+
+AI_GAME_IMPROVE_PROMPT = """Ты — копирайтер интернет-магазина игр GGVAULT: улучшаешь тексты карточки игры.
+Отвечай СТРОГО одним валидным JSON без markdown и текста вокруг, по схеме:
+{"description": "улучшенное описание по-русски", "features": ["1-5 преимуществ по-русски"]}
+Правила:
+- сохрани факты исходных текстов, сделай описание живым и продающим;
+- description — до 500 символов, features — 1-5 коротких пунктов до 80 символов;
+- не выдумывай факты, которых нет в исходных данных."""
+
+
+class GameImproveInput(BaseModel):
+    """Тексты карточки игры, которые нейросеть переписывает."""
+
+    title: str = Field(min_length=1, max_length=60)
+    description: str = Field(default="", max_length=500)
+    features: list[Annotated[str, Field(min_length=1, max_length=FEATURE_MAX)]] = Field(
+        default_factory=list, max_length=5
+    )
+
+
+@app.post("/api/games/ai-improve")
+def ai_improve_game(
+    payload: GameImproveInput,
+    user: User = Depends(require_staff),
+    db: DBSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Улучшенные описание и преимущества карточки игры: только черновик.
+
+    Применяет тексты администратор в форме редактирования — БД не меняется.
+    """
+    connection = get_active_ai_connection(db)
+    if connection is None:
+        raise HTTPException(
+            status_code=503,
+            detail={"message": "Нейросеть не подключена — добавьте её в панели управления"},
+        )
+    messages = [
+        {"role": "system", "content": AI_GAME_IMPROVE_PROMPT},
+        {"role": "system", "content": AI_FORMAT_RULE},
+        {
+            "role": "user",
+            "content": json.dumps(
+                {
+                    "title": payload.title.strip(),
+                    "description": payload.description.strip(),
+                    "features": payload.features,
+                },
+                ensure_ascii=False,
+            ),
+        },
+    ]
+    reply = request_ai_reply(connection, messages)
+    try:
+        data = extract_ai_json(reply)
+        description = str(data.get("description") or "").strip()[:500]
+        features = [
+            str(item).strip()[:FEATURE_MAX]
+            for item in (data.get("features") or [])
+            if str(item).strip()
+        ][:5]
+    except ValueError as error:
+        raise HTTPException(status_code=502, detail={"message": str(error)}) from None
+    if not description and not features:
+        raise HTTPException(
+            status_code=502,
+            detail={"message": "Нейросеть вернула пустые тексты — попробуйте ещё раз"},
+        )
+    return {
+        "description": description,
+        "features": features,
+        "model": connection.model_id,
+    }
+
+
+# ---------- Скидки на игры ----------
+
+DISCOUNT_MAX = 70  # потолок скидки на товары игры, %
+
+
+class GameDiscountInput(BaseModel):
+    """Скидка на все товары игры в процентах; 0 — убрать скидку."""
+
+    percent: int = Field(ge=0, le=DISCOUNT_MAX)
+
+
+@app.post("/api/games/{game_id}/discount")
+def set_game_discount(
+    game_id: str,
+    payload: GameDiscountInput,
+    user: User = Depends(require_staff),
+    db: DBSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Скидка на игру: уценяет все её товары, базовая цена остаётся в oldPrice.
+
+    Доступно админу и оператору. percent=0 снимает скидку.
+    """
+    game = db.get(Game, game_id)
+    if game is None:
+        raise HTTPException(status_code=404, detail={"message": "Игра не найдена в каталоге"})
+    for product in game.products:
+        product.discount = payload.percent
+    db.commit()
+    return {"game": game_to_dict(game)}
+
+
+class DiscountSuggestInput(BaseModel):
+    """Запрос смены на акцию: свободное описание."""
+
+    prompt: str = Field(min_length=3, max_length=AI_GAME_PROMPT_MAX)
+
+
+AI_DISCOUNT_PROMPT = """Ты — помощник администратора интернет-магазина игр GGVAULT: предлагаешь скидку на игру по запросу.
+Из каталога ниже выбери ОДНУ игру, которая лучше всего подходит под запрос, и реалистичный процент скидки.
+Отвечай СТРОГО одним валидным JSON без markdown и текста вокруг, по схеме:
+{"gameId": "id игры из каталога", "percent": 30, "comment": "1 предложение по-русски — почему такая скидка"}
+Правила:
+- gameId — только существующий id из каталога, ничего не выдумывай;
+- percent — целое число от 5 до 70; чем размытее запрос, тем скромнее скидка;
+- если подходящей игры в каталоге нет — ответь ровно {"exists": false} и ничего больше."""
+
+
+@app.post("/api/discounts/ai-suggest")
+def ai_suggest_discount(
+    payload: DiscountSuggestInput,
+    user: User = Depends(require_staff),
+    db: DBSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Нейросеть предлагает игру и процент скидки по описанию акции.
+
+    Скидку применяет сменя отдельным POST /api/games/{id}/discount — здесь БД не меняется.
+    """
+    connection = get_active_ai_connection(db)
+    if connection is None:
+        raise HTTPException(
+            status_code=503,
+            detail={"message": "Нейросеть не подключена — добавьте её в панели управления"},
+        )
+    games = db.scalars(select(Game).order_by(Game.position)).all()
+    messages = [
+        {"role": "system", "content": AI_DISCOUNT_PROMPT},
+        {"role": "system", "content": "Каталог магазина:\n" + json.dumps(
+            build_catalog_digest(games), ensure_ascii=False
+        )},
+        {"role": "user", "content": payload.prompt.strip()},
+    ]
+    reply = request_ai_reply(connection, messages)
+    try:
+        data = extract_ai_json(reply)
+    except ValueError as error:
+        raise HTTPException(status_code=502, detail={"message": str(error)}) from None
+    if data.get("exists") is False:
+        raise HTTPException(
+            status_code=404,
+            detail={"message": "Нейросеть не нашла в каталоге подходящую игру — уточните запрос"},
+        )
+    game_id = str(data.get("gameId") or "").strip()
+    game = db.get(Game, game_id)
+    if game is None:
+        raise HTTPException(
+            status_code=502,
+            detail={"message": "Нейросеть вернула неизвестную игру — попробуйте другой запрос"},
+        )
+    try:
+        percent = int(round(float(str(data.get("percent", 0)).replace(",", "."))))
+    except ValueError:
+        percent = 0
+    percent = max(5, min(DISCOUNT_MAX, percent))
+    comment = strip_markdown(str(data.get("comment") or ""))[:300]
+    return {
+        "suggestion": {"gameId": game.id, "title": game.title, "emoji": game.emoji, "percent": percent, "comment": comment},
+        "model": connection.model_id,
+    }
 
 
 @app.post("/api/chat/requests", status_code=201)
@@ -3673,6 +4013,9 @@ def ensure_game_columns() -> None:
         if "image" not in product_columns:
             connection.exec_driver_sql("ALTER TABLE products ADD COLUMN image TEXT NOT NULL DEFAULT ''")
             print("Добавлено поле image в таблицу products")
+        if "discount" not in product_columns:
+            connection.exec_driver_sql("ALTER TABLE products ADD COLUMN discount INTEGER NOT NULL DEFAULT 0")
+            print("Добавлено поле discount в таблицу products")
 
 
 def ensure_ai_prompt_column() -> None:

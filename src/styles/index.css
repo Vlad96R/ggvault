@@ -9466,6 +9466,64 @@ html[data-theme='light'] .admin-dlc-item {
   white-space: nowrap;
 }
 
+/* Удаление игры в блоке нейросети: селект и кнопка в одну строку */
+.ai-game-delete {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.ai-game-delete .field {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+.ai-game-delete .btn {
+  white-space: nowrap;
+}
+
+/* Предупреждение о пуле CD-ключей, который заканчивается */
+.key-stock-warning {
+  margin: 10px 0 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  background: rgba(239, 68, 68, 0.08);
+  font-size: 13px;
+}
+
+.key-stock-warning ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+/* Кнопка «Улучшить тексты нейросетью» в редакторе игры */
+.ai-improve-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: -6px 0 10px;
+}
+
+.ai-improve-row small {
+  flex: 1;
+}
+
+/* Предложение нейросети по скидке и ручной блок скидок */
+.discount-suggestion {
+  margin: 10px 0 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(139, 92, 246, 0.45);
+  background: rgba(139, 92, 246, 0.08);
+  font-size: 13px;
+}
+
+.discount-suggestion p {
+  margin: 4px 0 8px;
+}
+
 /* Поле «Игра» в ассортименте: ввод фильтрует выпадающий список */
 .product-game-combo {
   position: relative;
