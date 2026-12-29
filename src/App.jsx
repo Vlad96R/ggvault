@@ -37,7 +37,6 @@ const pageTitles = {
   '/faq': 'Вопросы и ответы — GGVAULT',
   '/contacts': 'Контакты и поддержка — GGVAULT',
   '/reviews': 'Отзывы клиентов — GGVAULT',
-  '/favorites': 'Избранное — GGVAULT',
 }
 
 function AuthOnly({ children }) {
@@ -122,7 +121,6 @@ export default function App() {
           <Route path="/faq" element={<Faq />} />
           <Route path="/contacts" element={<Contacts />} />
           <Route path="/reviews" element={<Reviews />} />
-          <Route path="/favorites" element={<Favorites />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>

@@ -52,15 +52,23 @@ export default function Header() {
         </Link>
 
         <nav className="main-nav" aria-label="Основная навигация">
-          {navLinks.map((link) => (
-            <NavLink
-              key={link.to}
-              to={link.to}
-              className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}
-            >
-              {link.label}
-            </NavLink>
-          ))}
+          {navLinks.map((link) =>
+            // Ссылки на якорь главной (/#how) не помечаем активными:
+            // NavLink сравнивает только путь и считал бы их активными на всей главной
+            link.to.includes('#') ? (
+              <Link key={link.to} to={link.to} className="nav-link">
+                {link.label}
+              </Link>
+            ) : (
+              <NavLink
+                key={link.to}
+                to={link.to}
+                className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}
+              >
+                {link.label}
+              </NavLink>
+            ),
+          )}
         </nav>
 
         <div className="header-actions">
@@ -192,10 +200,12 @@ export default function Header() {
                 <Icon name="arrowRight" size={16} />
               </Link>
             ))}
-            <Link to="/orders" className="mobile-nav-link" onClick={closeMenu}>
-              Мои заказы
-              <Icon name="arrowRight" size={16} />
-            </Link>
+            {!isStaff && (
+              <Link to="/orders" className="mobile-nav-link" onClick={closeMenu}>
+                Мои заказы
+                <Icon name="arrowRight" size={16} />
+              </Link>
+            )}
             {isStaff && (
               <Link to="/admin" className="mobile-nav-link" onClick={closeMenu}>
                 Центр заказов

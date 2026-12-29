@@ -243,7 +243,8 @@ class OrderCreateInput(BaseModel):
 class OrderUpdateInput(BaseModel):
     status: str | None = None
     assignedTo: int | None = None
-    action: str | None = None
+    # Короткая метка действия, попадает в историю заказа
+    action: str | None = Field(default=None, max_length=60)
     # Причина отказа — заполняется сотрудником при отклонении заявки на возврат.
     rejectReasonId: str | None = Field(default=None, max_length=60)
     rejectComment: str = Field(default="", max_length=RETURN_COMMENT_MAX)
@@ -1600,15 +1601,12 @@ def login(payload: LoginInput, db: DBSession = Depends(get_db)) -> dict[str, Any
     check_captcha(db, payload.captchaId, payload.captchaAnswer)
     email = payload.email.lower()
     user = db.scalar(select(User).where(User.email == email))
-    if not user:
-        raise HTTPException(
-            status_code=404,
-            detail={"message": "Аккаунт с такой почтой не найден", "field": "email"},
-        )
-    if not verify_password(payload.password, user.password_hash):
+    # Одинаковый ответ на неизвестную почту и неверный пароль — чтобы логин
+    # нельзя было использовать для перечисления чужих e-mail
+    if not user or not verify_password(payload.password, user.password_hash):
         raise HTTPException(
             status_code=401,
-            detail={"message": "Неверный пароль", "field": "password"},
+            detail={"message": "Неверная почта или пароль", "field": "email"},
         )
     # Двухфакторная защита: код можно прислать сразу вместе с паролем,
     # иначе выдаём временный challenge для второго шага
@@ -3441,18 +3439,6 @@ def create_chat_request(
             db.commit()
         response.status_code = 200
         return {"request": chat_to_dict(existing, for_staff=False)}
-
-    # Не плодим одинаковые неотвеченные обращения от одного и того же
-    # пользователя: если он нажал «оператор» несколько раз с тем же текстом,
-    # возвращаем уже существующее обращение из очереди.
-    sender_filter = [ChatRequest.user_id == user.id] if user else [ChatRequest.guest_id == guest_id]
-    duplicate = db.scalar(
-        select(ChatRequest)
-        .where(*sender_filter, ChatRequest.status == "new", ChatRequest.text == text)
-        .order_by(ChatRequest.created_at.desc())
-    )
-    if duplicate:
-        return {"request": chat_to_dict(duplicate, for_staff=False)}
 
     chat = ChatRequest(
         code=unique_chat_code(db),

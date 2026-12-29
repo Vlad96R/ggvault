@@ -36,17 +36,19 @@ def test_duplicate_email_is_rejected(client: TestClient, unique_email):
 
 
 def test_login_errors(client: TestClient, user):
+    # Неизвестная почта и неверный пароль не различаются — чтобы логин
+    # нельзя было использовать для перечисления чужих e-mail
     unknown = client.post(
         "/api/login", json={"email": "nobody@example.com", "password": "secret123"}
     )
-    assert unknown.status_code == 404
+    assert unknown.status_code == 401
     assert unknown.json()["detail"]["field"] == "email"
 
     wrong = client.post(
         "/api/login", json={"email": user["email"], "password": "wrong-password"}
     )
     assert wrong.status_code == 401
-    assert wrong.json()["detail"]["field"] == "password"
+    assert wrong.json()["detail"]["message"] == unknown.json()["detail"]["message"]
 
 
 def test_logout_invalidates_session(client: TestClient, user):

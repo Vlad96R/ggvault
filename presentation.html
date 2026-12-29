@@ -589,12 +589,12 @@
         <span><span class="dot"></span>SQLite</span>
       </div>
       <div class="stats">
-        <div class="stat"><div class="value">112</div><div class="label">игр в каталоге</div></div>
-        <div class="stat"><div class="value">181</div><div class="label">товарная позиция</div></div>
+        <div class="stat"><div class="value">100+</div><div class="label">игр в каталоге</div></div>
+        <div class="stat"><div class="value">259</div><div class="label">товарная позиция</div></div>
         <div class="stat"><div class="value">4</div><div class="label">роли пользователей</div></div>
-        <div class="stat"><div class="value">29</div><div class="label">браузерных тестов</div></div>
+        <div class="stat"><div class="value">146</div><div class="label">автотестов (API + e2e)</div></div>
       </div>
-      <p class="note">Проект GGVAULT · 16.12.2026</p>
+      <p>Проект GGVAULT · 28.12.2026</p>
     </section>
     <!-- 2. Проблема и цель -->
     <section class="slide">
@@ -634,7 +634,7 @@
         <div class="card">
           <svg class="art-icon" aria-hidden="true"><use href="#art-cart" /></svg>
           <h3>Каталог и покупка</h3>
-          <p>112 игр, 181 товар: валюта, подписки, скины, прокачка, 100 лицензионных ключей. Поиск, фильтры, сортировка, корзина, промокоды.</p>
+          <p>100+ игр, 250+ товаров: валюта, подписки, скины, прокачка, DLC и 100 лицензионных ключей. Поиск, фильтры, сортировка, корзина, промокоды.</p>
         </div>
         <div class="card">
           <svg class="art-icon" aria-hidden="true"><use href="#art-user" /></svg>
@@ -701,9 +701,67 @@
       </div>
       <p class="note">Разделение прав реализовано на сервере: клиент не может менять чужие заказы или открывать админские разделы.</p>
     </section>
-    <!-- 5. Сценарий клиента -->
+    <!-- 5. UX и детали интерфейса -->
     <section class="slide">
       <div class="eyebrow">Слайд 5</div>
+      <h2>UX-детали и живой интерфейс</h2>
+      <div class="grid grid-3">
+        <div class="card">
+          <svg class="art-icon" aria-hidden="true"><use href="#art-tools" /></svg>
+          <h3>Фирменные курсоры и тема</h3>
+          <p>Кастомные курсоры в градиенте сайта: стрелка в фирменных цветах и жезл кота-короля на кликабельных элементах. Светлая и тёмная тема переключаются на лету.</p>
+        </div>
+        <div class="card">
+          <svg class="art-icon" aria-hidden="true"><use href="#art-rocket" /></svg>
+          <h3>Динамика и микроанимации</h3>
+          <p>Перетаскиваемые окна (drag-and-drop), конфетти при успешной покупке, баннер с обратным отсчётом акции, живой статус сервиса, toast-уведомления.</p>
+        </div>
+        <div class="card">
+          <svg class="art-icon" aria-hidden="true"><use href="#art-headset" /></svg>
+          <h3>Маскот и помощники</h3>
+          <p>Кот-король GGVAULT встречает на страницах, окно уведомлений собирает новые заказы и сообщения чата, капча и подсказки пароля защищают формы.</p>
+        </div>
+      </div>
+      <div class="pill-row">
+        <span class="pill violet">Drag-and-drop окна</span>
+        <span class="pill cyan">Браузерные уведомления о доставке</span>
+        <span class="pill">Промо-ссылки: /?promo=SPRING25</span>
+      </div>
+    </section>
+    <!-- 6. Подбор игр с нейросетью -->
+    <section class="slide">
+      <div class="eyebrow">Слайд 6</div>
+      <h2>Умный подбор игр с нейросетью</h2>
+      <div class="split">
+        <div class="card">
+          <svg class="art-icon large" aria-hidden="true"><use href="#art-goal" /></svg>
+          <h3>Как работает подбор</h3>
+          <ul>
+            <li>Клиент описывает запрос словами: жанр, платформа, настроение или бюджет.</li>
+            <li>Запрос уходит на сервер, нейросеть анализирует его и каталог, а ответ разбирается в список подходящих игр.</li>
+            <li>Подобранные игры показываются прямо в чате с ценами — можно сразу перейти в карточку и купить.</li>
+            <li>Готовые быстрые подсказки: «Кооператив на двоих», «Хорроры», «Стратегии» и другие.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <svg class="art-icon large" aria-hidden="true"><use href="#art-tools" /></svg>
+          <h3>Гибкость и отказоустойчивость</h3>
+          <ul>
+            <li>Подбор — отдельная страница «Подбор игр», mascot кот-король меняет настроение: ждёт, думает, огорчается при ошибке.</li>
+            <li>Ключ, адрес и модель нейросети администратор подключает сам в панели управления — раздел «Нейросети».</li>
+            <li>Если нейросеть не подключена или недоступна, страница честно об этом сообщает и предлагает каталог с поиском и фильтрами.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="pill-row">
+        <span class="pill violet">POST /api/recommend</span>
+        <span class="pill cyan">Ответ — игры из реального каталога</span>
+        <span class="pill">Подключается администратором</span>
+      </div>
+    </section>
+    <!-- 7. Сценарий клиента -->
+    <section class="slide">
+      <div class="eyebrow">Слайд 7</div>
       <h2>Как пользователь совершает покупку</h2>
       <ul class="big-list">
         <li><span class="num">1</span><span><strong>Выбор товара.</strong> Клиент открывает каталог, фильтрует игры по типу/категории, выбирает пакет валюты, подписку, скин, прокачку или ключ.</span></li>
@@ -713,9 +771,9 @@
         <li><span class="num">5</span><span><strong>Поддержка.</strong> При проблеме клиент пишет в чат или оформляет возврат с причиной и комментарием.</span></li>
       </ul>
     </section>
-    <!-- 6. Работа сотрудников -->
+    <!-- 8. Работа сотрудников -->
     <section class="slide">
-      <div class="eyebrow">Слайд 6</div>
+      <div class="eyebrow">Слайд 8</div>
       <h2>Как обрабатывается заказ внутри сервиса</h2>
       <div class="grid grid-2">
         <div class="card">
@@ -740,9 +798,9 @@
         </div>
       </div>
     </section>
-    <!-- 7. Архитектура -->
+    <!-- 9. Архитектура -->
     <section class="slide">
-      <div class="eyebrow">Слайд 7</div>
+      <div class="eyebrow">Слайд 9</div>
       <h2>Архитектура решения</h2>
       <div class="arch">
         <div class="arch-box">
@@ -783,9 +841,9 @@
       </div>
       <p class="note">Фронтенд в dev-режиме проксирует <code>/api</code> на FastAPI, поэтому интерфейс и сервер работают как единое приложение.</p>
     </section>
-    <!-- 8. Технологии -->
+    <!-- 10. Технологии -->
     <section class="slide">
-      <div class="eyebrow">Слайд 8</div>
+      <div class="eyebrow">Слайд 10</div>
       <h2>Технологии и структура проекта</h2>
       <div class="split">
         <div class="card">
@@ -818,9 +876,9 @@
         </div>
       </div>
     </section>
-    <!-- 9. Тестирование и надёжность -->
+    <!-- 11. Тестирование и надёжность -->
     <section class="slide">
-      <div class="eyebrow">Слайд 9</div>
+      <div class="eyebrow">Слайд 11</div>
       <h2>Тестирование и надёжность</h2>
       <div class="grid grid-2">
         <div class="card">
@@ -828,8 +886,8 @@
           <h3>Автоматические проверки</h3>
           <ul>
             <li><strong>oxlint</strong> — статическая проверка React-кода и типичных ошибок.</li>
-            <li><strong>pytest</strong> — 100 тестов: API, права ролей, логика лаунчера и изолированная SQLite.</li>
-            <li><strong>Playwright</strong> — 29 браузерных сценариев: покупка, отзывы, чат, drag-and-drop окон, админ-панель, редиректы.</li>
+            <li><strong>pytest</strong> — 123 теста: API, права ролей, логика лаунчера и изолированная SQLite.</li>
+            <li><strong>Playwright</strong> — 23 браузерных сценария: покупка, отзывы, чат, drag-and-drop окон, админ-панель, редиректы.</li>
             <li><strong>GitHub Actions</strong> — CI запускает lint/build, pytest и e2e на каждый push и pull request.</li>
           </ul>
         </div>
@@ -846,9 +904,10 @@
         </div>
       </div>
     </section>
-    <!-- 10. Итоги -->
+    <!-- 11. Подбор игр с нейросетью (перемещён на слайд 6) -->
+    <!-- 12. Итоги -->
     <section class="slide">
-      <div class="eyebrow">Слайд 10</div>
+      <div class="eyebrow">Слайд 12</div>
       <h2>Результаты и направления развития</h2>
       <div class="grid grid-2">
         <div class="card">
@@ -879,9 +938,9 @@
       <p class="note">Спасибо за внимание! Готов ответить на вопросы.</p>
     </section>
 
-    <!-- 11. QR-код -->
+    <!-- 13. QR-код -->
     <section class="slide qr-slide">
-      <div class="eyebrow">Слайд 11</div>
+      <div class="eyebrow">Слайд 13</div>
       <h2>Откройте GGVAULT по QR-коду</h2>
       <p class="lead">Наведите камеру телефона — сайт откроется в локальной сети.</p>
       <div class="qr-wrap">
@@ -911,7 +970,7 @@
         <button class="nav" id="prev" aria-label="Предыдущий слайд">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6" /></svg>
         </button>
-        <span class="counter" id="counter">1 / 11</span>
+        <span class="counter" id="counter">1 / 13</span>
         <button class="nav" id="next" aria-label="Следующий слайд">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
         </button>

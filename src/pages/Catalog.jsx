@@ -30,7 +30,10 @@ const PAGE_SIZE = 12
 const minPriceFor = (game, type) => {
   const typed = type === 'all' ? game.products : game.products.filter((product) => product.type === type)
   const list = typed.length ? typed : game.products
-  return list.length ? Math.min(...list.map((product) => product.price)) : 0
+  // Приостановленные товары не участвуют в цене «от» — как на карточках игр
+  const active = list.filter((product) => !product.paused)
+  const pool = active.length ? active : list
+  return pool.length ? Math.min(...pool.map((product) => product.price)) : 0
 }
 
 export default function Catalog() {

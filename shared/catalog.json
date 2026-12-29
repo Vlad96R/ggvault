@@ -5407,7 +5407,7 @@
     },
     "HAPPYNEWYEAR": {
       "discount": 0.5,
-      "label": "сс новый годой",
+      "label": "С Новым годом",
       "minTotal": 1,
       "expiresAt": "2026-12-31",
       "link": "/?promo=HAPPYNEWYEAR"

@@ -149,7 +149,7 @@ export function StoreProvider({ children }) {
   useEffect(() => writeStorage('ggvault.promo', appliedPromo), [appliedPromo])
   useEffect(() => writeStorage('ggvault.user', user), [user])
   useEffect(() => writeStorage('ggvault.theme', theme), [theme])
-  useEffect(() => writeStorage('ggvault.favorites', favorites), [favorites])
+  // Избранное хранится только на сервере (syncFavorites), локально не сохраняем
   useEffect(() => {
     document.documentElement.dataset.theme = theme
   }, [theme])
@@ -1090,8 +1090,6 @@ export function StoreProvider({ children }) {
     logout,
     theme,
     toggleTheme,
-    favorites,
-    toggleFavorite,
     addToCart,
     changeQty,
     removeItem,

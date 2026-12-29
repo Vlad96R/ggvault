@@ -24,6 +24,8 @@ export default function Register() {
   const [awaitingCode, setAwaitingCode] = useState(false)
   const [devCode, setDevCode] = useState(null) // демо-режим без SMTP
   const [code, setCode] = useState('')
+  // Капча одноразовая: после неудачной отправки нужен новый вопрос
+  const [captchaReset, setCaptchaReset] = useState(0)
 
   useEffect(() => {
     if (user && !awaitingCode) navigate(isStaffRole(user.role) ? '/admin' : '/orders', { replace: true })
@@ -62,6 +64,9 @@ export default function Register() {
 
     if (!result.ok) {
       setErrors((prev) => ({ ...prev, [result.field]: result.message }))
+      // Капча списана сервером даже при неверном ответе — запрашиваем новую
+      setForm((prev) => ({ ...prev, captcha: undefined }))
+      setCaptchaReset((value) => value + 1)
       pushToast(result.message, 'error')
       return
     }
@@ -218,6 +223,7 @@ export default function Register() {
                     setErrors((prev) => ({ ...prev, captcha: undefined }))
                   }}
                   error={errors.captcha}
+                  resetSignal={captchaReset}
                 />
 
                 <label className={`check-field${errors.agree ? ' has-error' : ''}`}>
